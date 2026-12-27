@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Life Planner">
+    <title>Life Planner — Ekosistem Google Ala Notion</title>
+    <!-- PWA & iOS Relative Paths (GitHub Pages Friendly) -->
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Identity Services (OAuth 2.0 Token Client) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        notion: {
+                            bg: '#FFFFFF',
+                            sidebar: '#FBFBFA',
+                            hover: 'rgba(55, 53, 47, 0.04)',
+                            active: 'rgba(55, 53, 47, 0.08)',
+                            border: '#EFEFEF',
+                            text: '#37352F',
+                            muted: '#787774',
+                            blue: '#2383E2',
+                            blueHover: '#1B6EC2',
+                            callout: '#F1F1EF',
+                            darkBg: '#191919',
+                            darkSidebar: '#202020',
+                            darkCard: '#252525',
+                            darkBorder: '#2F2F2F',
+                            darkText: '#D4D4D4',
+                            darkMuted: '#9B9A97',
+                            darkCallout: '#252525',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            transition: background-color 0.2s ease, color 0.2s ease;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(120, 119, 116, 0.25); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(120, 119, 116, 0.45); }
+        @keyframes slideUpToast {
+            from { transform: translateY(24px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeOutToast {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(10px); }
+        }
+        .toast-enter { animation: slideUpToast 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .toast-exit { animation: fadeOutToast 0.25s ease-in forwards; }
+    </style>
+</head>
+<body class="bg-notion-bg dark:bg-notion-darkBg text-notion-text dark:text-notion-darkText min-h-screen flex antialiased selection:bg-blue-100 dark:selection:bg-blue-900/40">
+
+    <!-- Overlay Sidebar Mobile -->
+    <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/30 z-30 hidden md:hidden backdrop-blur-[1px]"></div>
+
+    <!-- SIDEBAR KIRI ALA NOTION -->
+    <aside id="app-sidebar" class="fixed md:sticky top-0 left-0 h-screen w-64 bg-notion-sidebar dark:bg-notion-darkSidebar border-r border-notion-border dark:border-notion-darkBorder flex flex-col justify-between z-40 transition-all duration-200 -translate-x-full md:translate-x-0 shrink-0 select-none">
+        <div class="overflow-y-auto">
+            <!-- Header Workspace -->
+            <div class="px-3 py-2.5 flex items-center justify-between hover:bg-notion-hover dark:hover:bg-white/5 transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-5 h-5 rounded bg-notion-text dark:bg-notion-darkText text-white dark:text-notion-darkBg flex items-center justify-center text-[11px] font-bold shrink-0">
+                        G
+                    </div>
+                    <span class="text-[13px] font-semibold truncate">Life Planner • Google</span>
+                </div>
+                <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="toggleDarkMode()" class="p-2 rounded text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/10 transition-colors" title="Ganti Tema Terang/Gelap" aria-label="Ganti Tema Terang/Gelap">
+                        <i id="theme-icon" data-lucide="moon" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="toggleDesktopSidebar()" class="hidden md:flex p-2 rounded text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/10 transition-colors" title="Tutup Sidebar" aria-label="Tutup Sidebar">
+                        <i data-lucide="chevrons-left" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" onclick="toggleMobileSidebar(false)" class="md:hidden p-2 rounded text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/10" aria-label="Tutup Sidebar Mobile">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Profil Akun Google / Mode Demo -->
+            <div id="sidebar-account-card" class="mx-2.5 mb-2 p-2.5 rounded-lg bg-white dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder flex items-center gap-2.5">
+                <img id="google-avatar" src="./icons/icon-192.png" onerror="this.src='https://placehold.co/36x36/E8EFEA/37352F?text=HS'" alt="Avatar" class="w-8 h-8 rounded-full object-cover shrink-0">
+				<div class="min-w-0 flex-1">
+					<p id="google-user-name" class="text-xs font-semibold truncate">Profil Lokal</p>
+					<p id="google-user-email" class="text-[10.5px] text-notion-muted dark:text-notion-darkMuted truncate">Penyimpanan perangkat</p>
+				</div>
+
+            <!-- Tombol Cepat Tambah Tugas -->
+            <div class="px-2 pt-0.5 pb-2">
+                <button type="button" onclick="openTaskModal()" class="w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13px] font-medium text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/5 hover:text-notion-text dark:hover:text-notion-darkText transition-colors">
+                    <i data-lucide="plus-circle" class="w-4 h-4 text-notion-blue"></i>
+                    <span>Tugas / Pengingat Baru</span>
+                </button>
+            </div>
+
+            <!-- Daftar Halaman Workspace -->
+            <div class="px-2 space-y-0.5">
+                <div class="px-2.5 py-1 text-[11px] font-semibold text-notion-muted dark:text-notion-darkMuted tracking-wide">
+                    HALAMAN UTAMA
+                </div>
+                <button type="button" onclick="switchPage('home')" data-page="home" class="sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] font-medium bg-notion-active dark:bg-white/10 text-notion-text dark:text-notion-darkText transition-colors">
+                    <span class="text-sm">🏠</span>
+                    <span class="truncate">Beranda (Daily HQ)</span>
+                </button>
+                <button type="button" onclick="switchPage('database')" data-page="database" class="sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/5 transition-colors">
+                    <span class="text-sm">📋</span>
+                    <span class="truncate">Database Tugas</span>
+                </button>
+                <button type="button" onclick="switchPage('habits')" data-page="habits" class="sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/5 transition-colors">
+                    <span class="text-sm">🔁</span>
+                    <span class="truncate">Pelacak Kebiasaan</span>
+                </button>
+                <button type="button" onclick="switchPage('notes')" data-page="notes" class="sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/5 transition-colors">
+                    <span class="text-sm">📝</span>
+                    <span class="truncate">Catatan &amp; Brain Dump</span>
+                </button>
+                <button type="button" onclick="switchPage('google')" data-page="google" class="sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/5 transition-colors">
+                    <span class="text-sm">☁️</span>
+                    <span class="truncate">Ekosistem Google</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Widget Notifikasi & Drive Sync di Bawah Sidebar -->
+        <div class="p-3 m-2 rounded-lg bg-notion-callout/70 dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-notion-muted dark:text-notion-darkMuted flex items-center gap-1.5">
+                    <i data-lucide="bell" class="w-3 h-3"></i>
+                    PENGINGAT &amp; DRIVE
+                </span>
+                <span id="sidebar-notif-status" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    Belum Aktif
+                </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" id="sidebar-enable-notif-btn" onclick="requestNotificationPermission()" class="py-1.5 px-2 rounded bg-notion-blue hover:bg-notion-blueHover text-white text-[11px] font-medium transition-colors truncate">
+                    Izin Notif
+                </button>
+                <button type="button" onclick="syncToGoogleDrive(false)" class="py-1.5 px-2 rounded border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover text-[11px] font-medium transition-colors truncate">
+                    Simpan Drive
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-0.5">
+                <span class="text-xs text-notion-muted dark:text-notion-darkMuted">Bunyi Lonceng</span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="sound-toggle" class="sr-only peer" checked onchange="toggleSound(this.checked)">
+                    <div class="w-7 h-4 bg-gray-300 dark:bg-gray-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-notion-blue"></div>
+                </label>
+            </div>
+
+            <button type="button" onclick="testNotification()" class="w-full py-1.5 px-2 rounded border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover dark:hover:bg-white/5 text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5 text-notion-muted"></i>
+                <span>Tes Bunyi &amp; Notifikasi</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- AREA KONTEN UTAMA (DOKUMEN NOTION) -->
+    <div class="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+        <!-- Top Breadcrumb Bar Khas Notion -->
+        <header class="sticky top-0 z-20 h-11 px-3 sm:px-4 bg-notion-bg/90 dark:bg-notion-darkBg/90 backdrop-blur-sm border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between">
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="toggleMobileSidebar(true)" class="md:hidden p-2 rounded hover:bg-notion-hover dark:hover:bg-white/5 text-notion-muted" aria-label="Buka Menu">
+                    <i data-lucide="menu" class="w-4 h-4"></i>
+                </button>
+                <button type="button" id="reopen-sidebar-btn" onclick="toggleDesktopSidebar()" class="hidden p-2 rounded hover:bg-notion-hover dark:hover:bg-white/5 text-notion-muted" title="Buka Sidebar" aria-label="Buka Sidebar">
+                    <i data-lucide="chevrons-right" class="w-4 h-4"></i>
+                </button>
+                <div class="flex items-center gap-1.5 text-[13px] truncate">
+                    <span class="text-notion-muted dark:text-notion-darkMuted hidden sm:inline">Google Drive</span>
+                    <span class="text-notion-muted/50 hidden sm:inline">/</span>
+                    <span id="breadcrumb-icon" class="text-sm">🏠</span>
+                    <span id="breadcrumb-title" class="font-medium truncate">Beranda (Daily HQ)</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <span id="sync-status-pill" class="hidden sm:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-notion-callout dark:bg-notion-darkCard text-notion-muted dark:text-notion-darkMuted">
+                    <i data-lucide="cloud" class="w-3 h-3"></i>
+                    <span>Lokal</span>
+                </span>
+                <span id="topbar-clock" class="text-xs font-mono text-notion-muted dark:text-notion-darkMuted bg-notion-callout dark:bg-notion-darkCard px-2 py-1 rounded">
+                    00:00
+                </span>
+                <button type="button" onclick="switchPage('google')" class="px-2.5 py-1 rounded border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover dark:hover:bg-white/5 text-xs font-medium flex items-center gap-1">
+                    <i data-lucide="cloud-cog" class="w-3.5 h-3.5 text-notion-blue"></i>
+                    <span class="hidden sm:inline">Google</span>
+                </button>
+                <button type="button" onclick="openTaskModal()" class="px-2.5 py-1 rounded bg-notion-blue hover:bg-notion-blueHover text-white text-xs font-medium flex items-center gap-1 transition-colors">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Baru</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Page Cover Banner Minimalis -->
+        <div id="page-cover" class="group relative h-28 sm:h-36 w-full bg-gradient-to-r from-[#F3EFEA] via-[#E8EFEA] to-[#E6EDF5] dark:from-[#23272A] dark:via-[#222B26] dark:to-[#242730] border-b border-notion-border dark:border-notion-darkBorder transition-all">
+            <div class="max-w-4xl mx-auto h-full px-5 sm:px-12 relative">
+                <div class="absolute bottom-2.5 right-5 sm:right-12 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1.5">
+                    <button type="button" onclick="cycleCoverTheme()" class="px-2.5 py-1 rounded bg-white/85 dark:bg-notion-darkCard/90 backdrop-blur-sm border border-notion-border dark:border-notion-darkBorder text-[11px] font-medium shadow-sm">
+                        Ganti Cover
+                    </button>
+                    <button type="button" onclick="toggleCoverVisibility()" class="px-2.5 py-1 rounded bg-white/85 dark:bg-notion-darkCard/90 backdrop-blur-sm border border-notion-border dark:border-notion-darkBorder text-[11px] font-medium shadow-sm">
+                        Sembunyikan
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kontainer Dokumen Notion -->
+        <main class="flex-1 w-full max-w-4xl mx-auto px-5 sm:px-12 pb-24">
+            <!-- Header Dokumen -->
+            <div id="page-header-block" class="-mt-9 relative z-10 mb-6">
+                <div class="flex items-end justify-between gap-2 mb-3">
+                    <div class="relative">
+                        <button type="button" id="page-icon-btn" onclick="toggleEmojiPicker()" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-notion-bg dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder shadow-sm flex items-center justify-center text-4xl sm:text-5xl hover:bg-notion-hover dark:hover:bg-white/5 transition-colors" title="Klik untuk ganti ikon halaman">
+                            🌿
+                        </button>
+                        <div id="emoji-picker-popover" class="hidden absolute top-full left-0 mt-1.5 p-2.5 bg-white dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder rounded-lg shadow-lg z-30 w-56">
+                            <p class="text-[11px] font-medium text-notion-muted dark:text-notion-darkMuted mb-2">Pilih Ikon Halaman</p>
+                            <div class="grid grid-cols-6 gap-1 text-lg">
+                                <button type="button" onclick="setPageEmoji('🌿')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">🌿</button>
+                                <button type="button" onclick="setPageEmoji('📅')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">📅</button>
+                                <button type="button" onclick="setPageEmoji('✨')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">✨</button>
+                                <button type="button" onclick="setPageEmoji('🎯')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">🎯</button>
+                                <button type="button" onclick="setPageEmoji('☕')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">☕</button>
+                                <button type="button" onclick="setPageEmoji('📚')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">📚</button>
+                                <button type="button" onclick="setPageEmoji('☁️')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">☁️</button>
+                                <button type="button" onclick="setPageEmoji('☀️')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">☀️</button>
+                                <button type="button" onclick="setPageEmoji('📌')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">📌</button>
+                                <button type="button" onclick="setPageEmoji('🏡')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">🏡</button>
+                                <button type="button" onclick="setPageEmoji('💡')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">💡</button>
+                                <button type="button" onclick="setPageEmoji('🌱')" class="p-1.5 rounded hover:bg-notion-hover dark:hover:bg-white/10">🌱</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" id="show-cover-btn" onclick="toggleCoverVisibility()" class="hidden text-xs text-notion-muted hover:text-notion-text dark:hover:text-notion-darkText px-2 py-1 rounded hover:bg-notion-hover dark:hover:bg-white/5">
+                        + Tampilkan Cover
+                    </button>
+                </div>
+
+                <h1 id="page-main-title" class="text-2xl sm:text-4xl font-bold tracking-tight mb-4">
+                    Beranda (Daily HQ)
+                </h1>
+
+                <!-- Page Properties Ala Notion -->
+                <div class="border-y border-notion-border dark:border-notion-darkBorder py-2.5 space-y-1.5 text-[13px]">
+                    <div class="flex items-center">
+                        <div class="w-36 sm:w-44 flex items-center gap-2 text-notion-muted dark:text-notion-darkMuted shrink-0">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                            <span>Hari &amp; Tanggal</span>
+                        </div>
+                        <div id="prop-date" class="font-medium">Memuat...</div>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-36 sm:w-44 flex items-center gap-2 text-notion-muted dark:text-notion-darkMuted shrink-0">
+                            <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                            <span>Dokumen Drive</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="prop-drive-status" class="text-xs px-2 py-0.5 rounded bg-notion-callout dark:bg-notion-darkCard font-medium">Life Planner/life-planner.json (Lokal)</span>
+                            <button type="button" onclick="switchPage('google')" class="text-xs text-notion-blue hover:underline font-medium">Kelola Google</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-36 sm:w-44 flex items-center gap-2 text-notion-muted dark:text-notion-darkMuted shrink-0">
+                            <i data-lucide="pie-chart" class="w-3.5 h-3.5"></i>
+                            <span>Progres Hari Ini</span>
+                        </div>
+                        <div class="flex items-center gap-3 flex-1 max-w-xs">
+                            <div class="flex-1 h-1.5 bg-notion-callout dark:bg-notion-darkCard rounded-full overflow-hidden">
+                                <div id="prop-progress-bar" class="h-full bg-notion-blue rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <span id="prop-progress-text" class="text-xs font-medium text-notion-muted dark:text-notion-darkMuted">0% (0/0)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 1: BERANDA (DAILY HQ) -->
+            <div id="view-home" class="page-view space-y-7">
+                <div class="p-3.5 sm:p-4 rounded-lg bg-notion-callout dark:bg-notion-darkCallout border border-notion-border dark:border-notion-darkBorder flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <span class="text-lg leading-none mt-0.5">💡</span>
+                        <p id="callout-quote-text" class="text-[13.5px] leading-relaxed">
+                            Simpan dokumen di Google Drive agar bisa dibuka di iPhone, dan sinkronkan jadwal berjam ke Google Calendar untuk notifikasi native iOS.
+                        </p>
+                    </div>
+                    <button type="button" onclick="refreshQuote()" class="p-2 rounded text-notion-muted hover:bg-black/5 dark:hover:bg-white/10 shrink-0" title="Ganti Kutipan" aria-label="Ganti Kutipan">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <section class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-notion-border dark:border-notion-darkBorder pb-2">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-semibold">Agenda &amp; Tugas Hari Ini</h2>
+                            <div class="flex items-center bg-notion-callout dark:bg-notion-darkCard p-0.5 rounded-md border border-notion-border dark:border-notion-darkBorder ml-1">
+                                <button type="button" onclick="setDatabaseViewMode('list')" data-dbview="list" class="db-view-btn flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-white dark:bg-notion-darkBg shadow-sm">
+                                    <i data-lucide="list" class="w-3 h-3"></i>
+                                    <span>Daftar</span>
+                                </button>
+                                <button type="button" onclick="setDatabaseViewMode('kanban')" data-dbview="kanban" class="db-view-btn flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-notion-muted dark:text-notion-darkMuted">
+                                    <i data-lucide="kanban" class="w-3 h-3"></i>
+                                    <span>Papan</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="syncAllTasksToCalendar()" class="px-2.5 py-1 rounded border border-notion-border dark:border-notion-darkBorder hover:bg-notion-hover text-xs font-medium flex items-center gap-1">
+                                <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-notion-blue"></i>
+                                <span class="hidden sm:inline">Sync Calendar</span>
+                            </button>
+                            <button type="button" onclick="openTaskModal()" class="px-2.5 py-1 rounded bg-notion-blue hover:bg-notion-blueHover text-white text-xs font-medium flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                <span>Baru</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="home-database-container"></div>
+                </section>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                    <section class="space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-notion-border dark:border-notion-darkBorder pb-1.5">
+                            <h3 class="text-sm font-semibold flex items-center gap-1.5"><span>🔁</span> Kebiasaan Harian</h3>
+                            <button type="button" onclick="switchPage('habits')" class="text-xs text-notion-muted hover:text-notion-blue">Lihat semua →</button>
+                        </div>
+                        <div id="home-habits-list" class="space-y-1"></div>
+                    </section>
+                    <section class="space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-notion-border dark:border-notion-darkBorder pb-1.5">
+                            <h3 class="text-sm font-semibold flex items-center gap-1.5"><span>📝</span> Catatan Cepat</h3>
+                            <span id="home-note-saved" class="text-[11px] text-notion-muted opacity-0 transition-opacity">Tersimpan</span>
+                        </div>
+                        <textarea id="home-quick-note" rows="5" oninput="handleQuickNoteInput(this.value)" placeholder="Ketik catatan singkat atau ide di sini..." class="w-full p-3 rounded-lg bg-notion-sidebar dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder text-[13.5px] leading-relaxed focus:outline-none focus:border-notion-blue resize-none"></textarea>
+                    </section>
+                </div>
+            </div>
+
+            <!-- VIEW 2: DATABASE TUGAS LENGKAP -->
+            <div id="view-database" class="page-view hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-notion-border dark:border-notion-darkBorder pb-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center bg-notion-callout dark:bg-notion-darkCard p-0.5 rounded-md border border-notion-border dark:border-notion-darkBorder">
+                            <button type="button" onclick="setDatabaseViewMode('list')" data-dbview="list" class="db-view-btn flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-white dark:bg-notion-darkBg shadow-sm">
+                                <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                                <span>Daftar</span>
+                            </button>
+                            <button type="button" onclick="setDatabaseViewMode('kanban')" data-dbview="kanban" class="db-view-btn flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium text-notion-muted dark:text-notion-darkMuted">
+                                <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
+                                <span>Papan</span>
+                            </button>
+                        </div>
+                        <select id="db-category-filter" onchange="setDbCategoryFilter(this.value)" class="text-xs px-2.5 py-1.5 rounded-md bg-transparent border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                            <option value="all">Semua Kategori</option>
+                            <option value="Pekerjaan">Pekerjaan</option>
+                            <option value="Pribadi">Pribadi</option>
+                            <option value="Kesehatan">Kesehatan</option>
+                            <option value="Keuangan">Keuangan</option>
+                            <option value="Belajar">Belajar</option>
+                        </select>
+                        <select id="db-priority-filter" onchange="setDbPriorityFilter(this.value)" class="text-xs px-2.5 py-1.5 rounded-md bg-transparent border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                            <option value="all">Semua Prioritas</option>
+                            <option value="Tinggi">Tinggi</option>
+                            <option value="Sedang">Sedang</option>
+                            <option value="Rendah">Rendah</option>
+                        </select>
+                    </div>
+                    <button type="button" onclick="openTaskModal()" class="px-3 py-1.5 rounded bg-notion-blue hover:bg-notion-blueHover text-white text-xs font-medium flex items-center gap-1">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Baru</span>
+                    </button>
+                </div>
+                <div id="full-database-container"></div>
+            </div>
+
+            <!-- VIEW 3: PELACAK KEBIASAAN -->
+            <div id="view-habits" class="page-view hidden space-y-5">
+                <form onsubmit="addHabit(event)" class="flex items-center gap-2">
+                    <input type="text" id="new-habit-input" required placeholder="Tambah kebiasaan baru (misal: Membaca 15 menit)..." class="flex-1 px-3 py-2.5 rounded-md bg-notion-sidebar dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder text-[13.5px] focus:outline-none focus:border-notion-blue">
+                    <button type="submit" class="px-4 py-2.5 rounded-md bg-notion-blue hover:bg-notion-blueHover text-white text-xs font-medium shrink-0">
+                        + Tambah
+                    </button>
+                </form>
+                <div class="border border-notion-border dark:border-notion-darkBorder rounded-lg overflow-hidden">
+                    <div class="grid grid-cols-12 bg-notion-sidebar dark:bg-notion-darkCard border-b border-notion-border dark:border-notion-darkBorder px-3.5 py-2 text-xs font-medium text-notion-muted dark:text-notion-darkMuted">
+                        <div class="col-span-7 sm:col-span-8">Kebiasaan</div>
+                        <div class="col-span-3 sm:col-span-2 text-center">Streak</div>
+                        <div class="col-span-2 text-right">Aksi</div>
+                    </div>
+                    <div id="full-habits-table" class="divide-y divide-notion-border dark:divide-notion-darkBorder"></div>
+                </div>
+            </div>
+
+            <!-- VIEW 4: CATATAN & BRAIN DUMP -->
+            <div id="view-notes" class="page-view hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-notion-border dark:border-notion-darkBorder pb-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="insertNoteTemplate('- [ ] ')" class="px-2.5 py-1 rounded text-xs font-medium hover:bg-notion-hover dark:hover:bg-white/5 border border-notion-border dark:border-notion-darkBorder">+ Checklist</button>
+                        <button type="button" onclick="insertNoteTemplate('• ')" class="px-2.5 py-1 rounded text-xs font-medium hover:bg-notion-hover dark:hover:bg-white/5 border border-notion-border dark:border-notion-darkBorder">+ Poin</button>
+                        <button type="button" onclick="insertNoteTemplate('\n--- Refleksi Hari Ini ---\n')" class="px-2.5 py-1 rounded text-xs font-medium hover:bg-notion-hover dark:hover:bg-white/5 border border-notion-border dark:border-notion-darkBorder">+ Pemisah</button>
+                    </div>
+                    <span id="full-note-saved" class="text-xs text-notion-muted dark:text-notion-darkMuted">Tersimpan otomatis</span>
+                </div>
+                <textarea id="full-notes-editor" rows="16" oninput="handleQuickNoteInput(this.value)" placeholder="Mulai mengetik pikiran, jurnal, atau daftar ide Anda..." class="w-full bg-transparent text-[14.5px] leading-relaxed focus:outline-none resize-y"></textarea>
+            </div>
+
+            <!-- VIEW 5: EKOSISTEM GOOGLE (OAUTH, DRIVE, CALENDAR, BACKUP & PANDUAN iPHONE) -->
+            <div id="view-google" class="page-view hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Koneksi & OAuth 2.0 -->
+                    <div class="p-4 rounded-xl bg-notion-sidebar dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder space-y-3.5">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-sm font-semibold flex items-center gap-2">
+                                <i data-lucide="key-round" class="w-4 h-4 text-notion-blue"></i>
+                                Login Google (GIS OAuth 2.0)
+                            </h2>
+                            <span id="google-conn-badge" class="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-medium">
+                                Terputus
+                            </span>
+                        </div>
+
+                        <div>
+                            <label for="google-client-id-input" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Google OAuth Client ID</label>
+                            <input type="text" id="google-client-id-input" oninput="saveGoogleClientId(this.value)" placeholder="xxxx.apps.googleusercontent.com" class="w-full px-3 py-2 rounded-md bg-white dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder text-xs font-mono focus:outline-none focus:border-notion-blue">
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="loginWithGoogle()" class="flex-1 py-2 px-3 rounded-md bg-notion-blue hover:bg-notion-blueHover text-white text-xs font-medium flex items-center justify-center gap-1.5">
+                                <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+                                <span>Login Google</span>
+                            </button>
+                            <button type="button" onclick="logoutGoogle()" class="py-2 px-3 rounded-md border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover text-xs font-medium">
+                                Keluar
+                            </button>
+                        </div>
+
+                        <div class="pt-2 border-t border-notion-border dark:border-notion-darkBorder flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium">Mode Demo / Offline</p>
+                                <p class="text-[11px] text-notion-muted dark:text-notion-darkMuted">Simulasikan Drive &amp; Calendar tanpa Client ID</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="demo-mode-toggle" class="sr-only peer" onchange="toggleDemoMode(this.checked)">
+                                <div class="w-8 h-4 bg-gray-300 dark:bg-gray-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-notion-blue"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Sinkronisasi Google Drive & Calendar -->
+                    <div class="p-4 rounded-xl bg-notion-sidebar dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder space-y-3.5">
+                        <h2 class="text-sm font-semibold flex items-center gap-2">
+                            <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-600"></i>
+                            Dokumen Drive &amp; Notifikasi Calendar
+                        </h2>
+                        <p class="text-xs text-notion-muted dark:text-notion-darkMuted leading-relaxed">
+                            Dokumen disimpan sebagai <code class="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">life-planner.json</code> di folder <code class="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">Life Planner</code> (scope <code class="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">drive.file</code>).
+                        </p>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="syncToGoogleDrive(false)" class="py-2 px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium flex items-center justify-center gap-1.5">
+                                <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                                <span>Simpan ke Drive</span>
+                            </button>
+                            <button type="button" onclick="loadFromGoogleDrive()" class="py-2 px-3 rounded-md border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover text-xs font-medium flex items-center justify-center gap-1.5">
+                                <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                                <span>Muat dari Drive</span>
+                            </button>
+                        </div>
+
+                        <button type="button" onclick="syncAllTasksToCalendar()" class="w-full py-2 px-3 rounded-md border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover text-xs font-medium flex items-center justify-center gap-1.5">
+                            <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-notion-blue"></i>
+                            <span>Sinkronkan Semua Jadwal ke Google Calendar</span>
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <button type="button" onclick="exportBackupJson()" class="py-1.5 px-2.5 rounded-md border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover text-xs font-medium flex items-center justify-center gap-1.5">
+                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                                <span>Ekspor JSON</span>
+                            </button>
+                            <label class="py-1.5 px-2.5 rounded-md border border-notion-border dark:border-notion-darkBorder bg-white dark:bg-notion-darkBg hover:bg-notion-hover text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                                <span>Impor JSON</span>
+                                <input type="file" accept="application/json,.json" class="hidden" onchange="importBackupJson(event)">
+                            </label>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <div>
+                                <p class="text-xs font-medium">Auto-Sync ke Google Drive</p>
+                                <p id="last-sync-label" class="text-[11px] text-notion-muted dark:text-notion-darkMuted">Belum pernah disinkronkan</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="autosync-toggle" class="sr-only peer" onchange="toggleAutoSync(this.checked)">
+                                <div class="w-8 h-4 bg-gray-300 dark:bg-gray-600 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-notion-blue"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panduan Singkat Setup Google Cloud Console & iPhone -->
+                <div class="p-4 rounded-xl bg-notion-callout dark:bg-notion-darkCallout border border-notion-border dark:border-notion-darkBorder space-y-3 text-xs leading-relaxed">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-semibold flex items-center gap-2">
+                            <span>📱</span> Panduan Setup Google Cloud Console &amp; iPhone
+                        </h3>
+                        <a href="./privacy-policy.html" class="text-notion-blue hover:underline font-medium">Kebijakan Privasi</a>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1.5 text-notion-text dark:text-notion-darkText">
+                        <li>Buka <strong>Google Cloud Console</strong> → aktifkan <strong>Google Drive API</strong> dan <strong>Google Calendar API</strong>.</li>
+                        <li>Buat <strong>OAuth 2.0 Client ID</strong> (tipe <em>Web application</em>) lalu salin Client ID ke kolom di atas.</li>
+                        <li>Tambahkan origin HTTPS Anda (misalnya <code class="px-1 rounded bg-black/5 dark:bg-white/10">https://username.github.io</code>) ke <strong>Authorized JavaScript origins</strong>.</li>
+                        <li>Tambahkan akun Google Anda ke <strong>Test users</strong> selama aplikasi masih dalam mode pengujian.</li>
+                        <li>Di <strong>iPhone (Safari)</strong>: buka halaman ini, klik <em>Share → Add to Home Screen</em>, lalu pasang aplikasi <strong>Google Calendar</strong> agar notifikasi jam tertentu bunyi native di iOS.</li>
+                    </ol>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- BOTTOM NAVIGATION KHUSUS MOBILE / iPHONE -->
+    <nav aria-label="Navigasi Mobile" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-notion-sidebar/95 dark:bg-notion-darkSidebar/95 backdrop-blur-md border-t border-notion-border dark:border-notion-darkBorder flex items-center justify-around py-1.5 px-1" style="padding-bottom: calc(0.375rem + env(safe-area-inset-bottom));">
+        <button type="button" onclick="switchPage('home')" data-nav="home" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-blue">
+            <i data-lucide="home" class="w-4 h-4"></i>
+            <span class="text-[10px] font-medium">Beranda</span>
+        </button>
+        <button type="button" onclick="switchPage('database')" data-nav="database" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-muted">
+            <i data-lucide="check-square" class="w-4 h-4"></i>
+            <span class="text-[10px] font-medium">Tugas</span>
+        </button>
+        <button type="button" onclick="switchPage('habits')" data-nav="habits" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-muted">
+            <i data-lucide="repeat" class="w-4 h-4"></i>
+            <span class="text-[10px] font-medium">Kebiasaan</span>
+        </button>
+        <button type="button" onclick="switchPage('notes')" data-nav="notes" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-muted">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span class="text-[10px] font-medium">Catatan</span>
+        </button>
+        <button type="button" onclick="switchPage('google')" data-nav="google" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-muted">
+            <i data-lucide="cloud" class="w-4 h-4"></i>
+            <span class="text-[10px] font-medium">Google</span>
+        </button>
+    </nav>
+
+    <!-- MODAL TAMBAH / EDIT TUGAS ALA NOTION -->
+    <div id="task-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+        <div class="bg-notion-bg dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder rounded-xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-notion-border dark:border-notion-darkBorder flex items-center justify-between">
+                <h3 id="modal-title" class="text-sm font-semibold">Tugas &amp; Pengingat Baru</h3>
+                <button type="button" onclick="closeTaskModal()" class="p-1.5 rounded text-notion-muted hover:bg-notion-hover dark:hover:bg-white/10" aria-label="Tutup modal">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="task-form" onsubmit="saveTask(event)" class="p-5 space-y-3.5 text-[13px]">
+                <input type="hidden" id="task-id">
+                <input type="hidden" id="task-calendar-event-id">
+                <div>
+                    <label for="task-title" class="sr-only">Nama tugas</label>
+                    <input type="text" id="task-title" required placeholder="Nama tugas atau jadwal..." class="w-full text-base font-semibold bg-transparent border-b border-notion-border dark:border-notion-darkBorder pb-2 focus:outline-none focus:border-notion-blue">
+                </div>
+                <div class="grid grid-cols-3 gap-2.5 pt-1">
+                    <div>
+                        <label for="task-category" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Kategori</label>
+                        <select id="task-category" class="w-full px-2 py-2 rounded bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                            <option value="Pekerjaan">Pekerjaan</option>
+                            <option value="Pribadi">Pribadi</option>
+                            <option value="Kesehatan">Kesehatan</option>
+                            <option value="Keuangan">Keuangan</option>
+                            <option value="Belajar">Belajar</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-priority" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Prioritas</label>
+                        <select id="task-priority" class="w-full px-2 py-2 rounded bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                            <option value="Tinggi">Tinggi</option>
+                            <option value="Sedang" selected>Sedang</option>
+                            <option value="Rendah">Rendah</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-status" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Status</label>
+                        <select id="task-status" class="w-full px-2 py-2 rounded bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                            <option value="todo">Belum Mulai</option>
+                            <option value="doing">Berjalan</option>
+                            <option value="done">Selesai</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="task-date" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Tanggal</label>
+                        <input type="date" id="task-date" required class="w-full px-2.5 py-2 rounded bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="task-time" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Jam Pengingat</label>
+                        <input type="time" id="task-time" class="w-full px-2.5 py-2 rounded bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder focus:outline-none">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between py-2 px-3 rounded bg-notion-callout/70 dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder">
+                    <label for="task-reminder" class="text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="bell" class="w-3.5 h-3.5 text-notion-blue"></i>
+                        Notifikasi Web &amp; Sync Google Calendar
+                    </label>
+                    <input type="checkbox" id="task-reminder" checked class="accent-notion-blue w-4 h-4 rounded">
+                </div>
+                <div>
+                    <label for="task-notes" class="block text-xs text-notion-muted dark:text-notion-darkMuted mb-1">Catatan Tambahan</label>
+                    <textarea id="task-notes" rows="2" placeholder="Detail singkat..." class="w-full px-2.5 py-2 rounded bg-notion-sidebar dark:bg-notion-darkBg border border-notion-border dark:border-notion-darkBorder focus:outline-none resize-none"></textarea>
+                </div>
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeTaskModal()" class="px-3 py-2 rounded text-xs font-medium text-notion-muted hover:bg-notion-hover">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded bg-notion-blue hover:bg-notion-blueHover text-white text-xs font-medium">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CONTAINER TOAST NOTIFIKASI -->
+    <div id="toast-container" aria-live="polite" class="fixed bottom-20 md:bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+    <script>
+        // ==========================================
+        // 1. KONFIGURASI, STORAGE KEYS & STATE
+        // ==========================================
+        const KEYS = {
+            TASKS: 'glp_tasks_v3',
+            HABITS: 'glp_habits_v3',
+            NOTES: 'glp_notes_v3',
+            PREFS: 'glp_prefs_v3',
+            GOOGLE: 'glp_google_v3',
+            PENDING_SYNC: 'glp_pending_sync_v3'
+        };
+
+        const GOOGLE_SCOPES = [
+            'https://www.googleapis.com/auth/drive.file',
+            'https://www.googleapis.com/auth/calendar.events',
+            'https://www.googleapis.com/auth/userinfo.profile',
+            'https://www.googleapis.com/auth/userinfo.email'
+        ].join(' ');
+
+        const COVER_THEMES = [
+            'from-[#F3EFEA] via-[#E8EFEA] to-[#E6EDF5] dark:from-[#23272A] dark:via-[#222B26] dark:to-[#242730]',
+            'from-[#F6ECE9] via-[#F7F1E5] to-[#EFEBF6] dark:from-[#2B2220] dark:via-[#2A261F] dark:to-[#26222B]',
+            'from-[#E5F0F8] via-[#EBF5F0] to-[#F5F4EE] dark:from-[#1E272E] dark:via-[#1F2924] dark:to-[#262522]'
+        ];
+
+        const QUOTES = [
+            "Simpan dokumen di Google Drive agar bisa dibuka di iPhone, dan sinkronkan jadwal berjam ke Google Calendar untuk notifikasi native iOS.",
+            "Fokus pada kemajuan kecil hari ini. Satu tugas selesai dengan tenang jauh lebih berarti daripada sepuluh rencana yang tertunda.",
+            "Konsistensi sederhana setiap hari menciptakan perubahan luar biasa dalam jangka panjang."
+        ];
+
+        const PRIORITY_RANK = { Tinggi: 0, Sedang: 1, Rendah: 2 };
+
+        let tasks = [];
+        let habits = [];
+        let notesText = '';
+        let prefs = {
+            darkMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches,
+            soundEnabled: true,
+            pageEmoji: '🌿',
+            coverIndex: 0,
+            coverVisible: true,
+            dbViewMode: 'list'
+        };
+        let googleState = {
+            clientId: '',
+            accessToken: '',
+            tokenExpiresAt: 0,
+            user: null,
+            driveFolderId: '',
+            driveFileId: '',
+            autoSync: false,
+            demoMode: true,
+            lastSync: '',
+            remoteUpdatedAt: ''
+        };
+
+        let currentPage = 'home';
+        let dbCategoryFilter = 'all';
+        let dbPriorityFilter = 'all';
+        let noteDebounce = null;
+        let autoSyncDebounce = null;
+        let pendingSyncQueue = false;
+
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function getOffsetTime(mins = 15) {
+            const d = new Date(Date.now() + mins * 60000);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function escapeHtml(str = '') {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ==========================================
+        // 2. LOAD & SAVE LOKAL + OFFLINE QUEUE
+        // ==========================================
+        function loadState() {
+            try {
+                const p = localStorage.getItem(KEYS.PREFS);
+                if (p) prefs = { ...prefs, ...JSON.parse(p) };
+                const g = localStorage.getItem(KEYS.GOOGLE);
+                if (g) googleState = { ...googleState, ...JSON.parse(g) };
+                const n = localStorage.getItem(KEYS.NOTES);
+                if (n !== null) notesText = n;
+                pendingSyncQueue = localStorage.getItem(KEYS.PENDING_SYNC) === '1';
+
+                const t = localStorage.getItem(KEYS.TASKS);
+                if (t) {
+                    tasks = JSON.parse(t).map(item => ({
+                        priority: 'Sedang',
+                        ...item
+                    }));
+                } else {
+                    const today = getTodayStr();
+                    tasks = [
+                        { id: 't-1', title: 'Tinjau prioritas & jadwal hari ini', category: 'Pekerjaan', priority: 'Tinggi', status: 'doing', date: today, time: getOffsetTime(15), reminder: true, notes: 'Sinkron ke Google Calendar untuk alarm iPhone.', notified: false, calendarEventId: '', updatedAt: new Date().toISOString() },
+                        { id: 't-2', title: 'Olahraga ringan & minum air cukup', category: 'Kesehatan', priority: 'Sedang', status: 'todo', date: today, time: '17:00', reminder: true, notes: '', notified: false, calendarEventId: '', updatedAt: new Date().toISOString() }
+                    ];
+                    saveTasks(false);
+                }
+
+                const h = localStorage.getItem(KEYS.HABITS);
+                if (h) {
+                    habits = JSON.parse(h);
+                } else {
+                    habits = [
+                        { id: 'h-1', name: 'Minum 2L Air Putih', streak: 5, lastDone: null },
+                        { id: 'h-2', name: 'Jurnal Syukur Singkat', streak: 7, lastDone: null }
+                    ];
+                    saveHabits(false);
+                }
+            } catch (e) { console.error(e); }
+
+            document.getElementById('google-client-id-input').value = googleState.clientId || '';
+            document.getElementById('autosync-toggle').checked = !!googleState.autoSync;
+            document.getElementById('demo-mode-toggle').checked = !!googleState.demoMode;
+            document.getElementById('sound-toggle').checked = !!prefs.soundEnabled;
+            document.getElementById('page-icon-btn').textContent = prefs.pageEmoji;
+            document.getElementById('home-quick-note').value = notesText;
+            document.getElementById('full-notes-editor').value = notesText;
+
+            applyThemeAndCover();
+            updateGoogleUI();
+        }
+
+        function savePrefs() { localStorage.setItem(KEYS.PREFS, JSON.stringify(prefs)); }
+        function saveGoogleState() { localStorage.setItem(KEYS.GOOGLE, JSON.stringify(googleState)); }
+
+        function setPendingSync(flag) {
+            pendingSyncQueue = Boolean(flag);
+            localStorage.setItem(KEYS.PENDING_SYNC, pendingSyncQueue ? '1' : '0');
+            updateGoogleUI();
+        }
+
+        function scheduleAutoSync() {
+            setPendingSync(true);
+            if (!googleState.autoSync) return;
+            clearTimeout(autoSyncDebounce);
+            autoSyncDebounce = setTimeout(() => syncToGoogleDrive(true), 2500);
+        }
+
+        function saveTasks(triggerSync = true) {
+            localStorage.setItem(KEYS.TASKS, JSON.stringify(tasks));
+            if (triggerSync) scheduleAutoSync();
+        }
+
+        function saveHabits(triggerSync = true) {
+            localStorage.setItem(KEYS.HABITS, JSON.stringify(habits));
+            if (triggerSync) scheduleAutoSync();
+        }
+
+        // ==========================================
+        // 3. GOOGLE IDENTITY SERVICES (OAUTH 2.0)
+        // ==========================================
+        function saveGoogleClientId(val) {
+            googleState.clientId = val.trim();
+            saveGoogleState();
+        }
+
+        function toggleDemoMode(val) {
+            googleState.demoMode = val;
+            saveGoogleState();
+            updateGoogleUI();
+            showToast('Mode Google', val ? 'Mode Demo/Offline aktif (simulasi Drive & Calendar).' : 'Mode Google API langsung aktif.');
+        }
+
+        function toggleAutoSync(val) {
+            googleState.autoSync = val;
+            saveGoogleState();
+            if (val && pendingSyncQueue && navigator.onLine) {
+                syncToGoogleDrive(true);
+            }
+        }
+
+        function hasValidGoogleToken() {
+            return Boolean(googleState.accessToken && Date.now() < (googleState.tokenExpiresAt || 0));
+        }
+
+        function loginWithGoogle() {
+            if (googleState.demoMode && !googleState.clientId) {
+                googleState.user = {
+                    name: 'Pengguna Demo iPhone',
+                    email: 'demo.planner@gmail.com',
+                    picture: 'https://placehold.co/36x36/2383E2/FFFFFF?text=GD'
+                };
+                googleState.accessToken = 'demo-token';
+                googleState.tokenExpiresAt = Date.now() + 3600 * 1000;
+                saveGoogleState();
+                updateGoogleUI();
+                showToast('Login Demo Berhasil', 'Terhubung ke simulasi Google Drive & Calendar.');
+                return;
+            }
+
+            if (!googleState.clientId) {
+                showToast('Client ID Diperlukan', 'Masukkan Google OAuth Client ID di tab Ekosistem Google atau aktifkan Mode Demo.');
+                switchPage('google');
+                return;
+            }
+
+            if (!window.google || !google.accounts || !google.accounts.oauth2) {
+                showToast('SDK Google Belum Siap', 'Coba muat ulang halaman beberapa saat lagi.');
+                return;
+            }
+
+            try {
+                const tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: googleState.clientId,
+                    scope: GOOGLE_SCOPES,
+                    prompt: 'consent',
+                    callback: async (resp) => {
+                        if (resp.error) {
+                            showToast('Login Gagal', resp.error);
+                            return;
+                        }
+                        googleState.accessToken = resp.access_token;
+                        googleState.tokenExpiresAt = Date.now() + (resp.expires_in || 3600) * 1000;
+                        await fetchGoogleProfile();
+                        saveGoogleState();
+                        updateGoogleUI();
+                        showToast('Login Google Berhasil', 'Siap sinkronisasi ke Google Drive & Calendar.');
+                        if (pendingSyncQueue && navigator.onLine) {
+                            syncToGoogleDrive(true);
+                        }
+                    }
+                });
+                tokenClient.requestAccessToken();
+            } catch (err) {
+                showToast('Error OAuth', err.message || 'Gagal memulai login Google.');
+            }
+        }
+
+        async function fetchGoogleProfile() {
+            try {
+                const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: `Bearer ${googleState.accessToken}` }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    googleState.user = {
+                        name: data.name || 'Akun Google',
+                        email: data.email || '',
+                        picture: data.picture || ''
+                    };
+                }
+            } catch (e) { console.warn(e); }
+        }
+
+        function logoutGoogle() {
+            googleState.accessToken = '';
+            googleState.tokenExpiresAt = 0;
+            googleState.user = null;
+            saveGoogleState();
+            updateGoogleUI();
+            showToast('Keluar dari Google', 'Sesi OAuth lokal telah dihapus.');
+        }
+
+        function updateGoogleUI() {
+            const connected = hasValidGoogleToken() && googleState.user;
+            const isOffline = !navigator.onLine;
+            const badge = document.getElementById('google-conn-badge');
+            const nameEl = document.getElementById('google-user-name');
+            const emailEl = document.getElementById('google-user-email');
+            const avatarEl = document.getElementById('google-avatar');
+            const pill = document.getElementById('sync-status-pill');
+            const propDrive = document.getElementById('prop-drive-status');
+            const lastSyncEl = document.getElementById('last-sync-label');
+
+            if (connected) {
+                badge.textContent = googleState.demoMode ? 'Demo Aktif' : 'Terhubung';
+                badge.className = 'text-[11px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-medium';
+                nameEl.textContent = googleState.user.name;
+                emailEl.textContent = googleState.user.email;
+                if (googleState.user.picture) avatarEl.src = googleState.user.picture;
+                pill.innerHTML = isOffline
+                    ? `<i data-lucide="cloud-off" class="w-3 h-3 text-amber-600"></i><span>Offline${pendingSyncQueue ? ' • Antre' : ''}</span>`
+                    : `<i data-lucide="cloud-check" class="w-3 h-3 text-emerald-600"></i><span>${pendingSyncQueue ? 'Antre Sync' : (googleState.demoMode ? 'Demo Drive' : 'Drive Sync')}</span>`;
+                propDrive.textContent = `Life Planner/life-planner.json (${googleState.demoMode ? 'Demo' : 'Live'})`;
+            } else {
+                badge.textContent = 'Terputus';
+                badge.className = 'text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-medium';
+                nameEl.textContent = 'Mode Lokal / Demo';
+                emailEl.textContent = 'Belum login Google';
+                pill.innerHTML = isOffline
+                    ? `<i data-lucide="cloud-off" class="w-3 h-3 text-amber-600"></i><span>Offline</span>`
+                    : `<i data-lucide="cloud" class="w-3 h-3"></i><span>${pendingSyncQueue ? 'Lokal • Antre' : 'Lokal'}</span>`;
+                propDrive.textContent = 'Life Planner/life-planner.json (Lokal)';
+            }
+
+            const syncSuffix = pendingSyncQueue ? ' • Ada perubahan belum tersinkron' : '';
+            lastSyncEl.textContent = (googleState.lastSync ? `Terakhir sync: ${googleState.lastSync}` : 'Belum pernah disinkronkan') + syncSuffix;
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4. GOOGLE DRIVE API + EXPORT/IMPORT JSON
+        // ==========================================
+        function buildPlannerDocumentPayload() {
+            return {
+                version: 3,
+                updatedAt: new Date().toISOString(),
+                prefs,
+                tasks,
+                habits,
+                notes: notesText
+            };
+        }
+
+        function exportBackupJson() {
+            const payload = buildPlannerDocumentPayload();
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `life-planner-backup-${getTodayStr()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('Ekspor Berhasil', 'Cadangan JSON berhasil diunduh.');
+        }
+
+        function importBackupJson(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || '{}'));
+                    applyRemoteDocument(parsed);
+                    setPendingSync(true);
+                    showToast('Impor Berhasil', 'Data cadangan JSON telah dimuat.');
+                } catch (err) {
+                    showToast('Impor Gagal', 'Format file JSON tidak valid.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        async function ensureDriveFolder() {
+            if (googleState.driveFolderId) return googleState.driveFolderId;
+            const q = encodeURIComponent("name='Life Planner' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+                headers: { Authorization: `Bearer ${googleState.accessToken}` }
+            });
+            if (!searchRes.ok) throw new Error('Gagal memeriksa folder Google Drive');
+            const searchJson = await searchRes.json();
+            if (searchJson.files && searchJson.files.length > 0) {
+                googleState.driveFolderId = searchJson.files[0].id;
+                return googleState.driveFolderId;
+            }
+            const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${googleState.accessToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: 'Life Planner',
+                    mimeType: 'application/vnd.google-apps.folder'
+                })
+            });
+            if (!createRes.ok) throw new Error('Gagal membuat folder Life Planner di Drive');
+            const created = await createRes.json();
+            googleState.driveFolderId = created.id;
+            return created.id;
+        }
+
+        async function syncToGoogleDrive(silent = false) {
+            const payload = buildPlannerDocumentPayload();
+
+            if (!navigator.onLine && !googleState.demoMode) {
+                setPendingSync(true);
+                if (!silent) showToast('Sedang Offline', 'Perubahan masuk antrean dan akan disinkronkan saat online.');
+                return;
+            }
+
+            if (googleState.demoMode || googleState.accessToken === 'demo-token') {
+                localStorage.setItem('glp_demo_drive_doc_v3', JSON.stringify(payload));
+                googleState.lastSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' (Demo)';
+                googleState.remoteUpdatedAt = payload.updatedAt;
+                saveGoogleState();
+                setPendingSync(false);
+                if (!silent) showToast('Tersimpan ke Google Drive (Demo)', 'life-planner.json diperbarui di folder Life Planner.');
+                return;
+            }
+
+            if (!hasValidGoogleToken()) {
+                setPendingSync(true);
+                if (!silent) showToast('Login Diperlukan', 'Silakan login Google terlebih dahulu di tab Ekosistem Google.');
+                return;
+            }
+
+            try {
+                const folderId = await ensureDriveFolder();
+                const boundary = '-------LifePlannerBoundary';
+                const bodyContent = JSON.stringify(payload, null, 2);
+
+                if (!googleState.driveFileId) {
+                    const q = encodeURIComponent(`name='life-planner.json' and '${folderId}' in parents and trashed=false`);
+                    const fRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`, {
+                        headers: { Authorization: `Bearer ${googleState.accessToken}` }
+                    });
+                    if (fRes.ok) {
+                        const fJson = await fRes.json();
+                        if (fJson.files && fJson.files.length > 0) googleState.driveFileId = fJson.files[0].id;
+                    }
+                }
+
+                const metadata = googleState.driveFileId
+                    ? { mimeType: 'application/json' }
+                    : { name: 'life-planner.json', parents: [folderId], mimeType: 'application/json' };
+
+                const multipart =
+                    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+                    `--${boundary}\r\nContent-Type: application/json\r\n\r\n${bodyContent}\r\n--${boundary}--`;
+
+                const url = googleState.driveFileId
+                    ? `https://www.googleapis.com/upload/drive/v3/files/${googleState.driveFileId}?uploadType=multipart`
+                    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+
+                const res = await fetch(url, {
+                    method: googleState.driveFileId ? 'PATCH' : 'POST',
+                    headers: {
+                        Authorization: `Bearer ${googleState.accessToken}`,
+                        'Content-Type': `multipart/related; boundary=${boundary}`
+                    },
+                    body: multipart
+                });
+
+                if (!res.ok) throw new Error('Gagal mengunggah ke Google Drive');
+                const saved = await res.json();
+                googleState.driveFileId = saved.id;
+                googleState.remoteUpdatedAt = payload.updatedAt;
+                googleState.lastSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                saveGoogleState();
+                setPendingSync(false);
+                if (!silent) showToast('Drive Tersinkron', 'life-planner.json berhasil disimpan ke Google Drive.');
+            } catch (err) {
+                setPendingSync(true);
+                if (!silent) showToast('Gagal Sync Drive', err.message);
+            }
+        }
+
+        async function loadFromGoogleDrive() {
+            if (googleState.demoMode || googleState.accessToken === 'demo-token') {
+                const raw = localStorage.getItem('glp_demo_drive_doc_v3');
+                if (!raw) {
+                    showToast('Dokumen Kosong', 'Klik Simpan ke Drive terlebih dahulu pada mode demo.');
+                    return;
+                }
+                applyRemoteDocument(JSON.parse(raw));
+                setPendingSync(false);
+                showToast('Dimuat dari Drive (Demo)', 'Data berhasil dipulihkan.');
+                return;
+            }
+
+            if (!navigator.onLine) {
+                showToast('Sedang Offline', 'Tidak dapat memuat dokumen terbaru dari Drive saat offline.');
+                return;
+            }
+
+            if (!hasValidGoogleToken()) {
+                showToast('Login Diperlukan', 'Login Google dulu untuk memuat dokumen dari Drive.');
+                return;
+            }
+
+            try {
+                const folderId = await ensureDriveFolder();
+                const q = encodeURIComponent(`name='life-planner.json' and '${folderId}' in parents and trashed=false`);
+                const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`, {
+                    headers: { Authorization: `Bearer ${googleState.accessToken}` }
+                });
+                if (!listRes.ok) throw new Error('Gagal membaca daftar file Drive');
+                const listJson = await listRes.json();
+                if (!listJson.files || listJson.files.length === 0) {
+                    showToast('Belum Ada File', 'life-planner.json belum ditemukan di folder Life Planner.');
+                    return;
+                }
+                const fileId = listJson.files[0].id;
+                googleState.driveFileId = fileId;
+                const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+                    headers: { Authorization: `Bearer ${googleState.accessToken}` }
+                });
+                if (!fileRes.ok) throw new Error('Gagal mengunduh isi life-planner.json');
+                const doc = await fileRes.json();
+                applyRemoteDocument(doc);
+                googleState.remoteUpdatedAt = doc.updatedAt || new Date().toISOString();
+                googleState.lastSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                saveGoogleState();
+                setPendingSync(false);
+                showToast('Berhasil Dimuat', 'Dokumen Life Planner diperbarui dari Google Drive.');
+            } catch (err) {
+                showToast('Gagal Muat Drive', err.message);
+            }
+        }
+
+        function applyRemoteDocument(doc) {
+            if (Array.isArray(doc.tasks)) {
+                tasks = doc.tasks.map(item => ({ priority: 'Sedang', ...item }));
+                saveTasks(false);
+            }
+            if (Array.isArray(doc.habits)) { habits = doc.habits; saveHabits(false); }
+            if (typeof doc.notes === 'string') {
+                notesText = doc.notes;
+                localStorage.setItem(KEYS.NOTES, notesText);
+                document.getElementById('home-quick-note').value = notesText;
+                document.getElementById('full-notes-editor').value = notesText;
+            }
+            if (doc.prefs) {
+                prefs = { ...prefs, ...doc.prefs };
+                savePrefs();
+                document.getElementById('page-icon-btn').textContent = prefs.pageEmoji || '🌿';
+                document.getElementById('sound-toggle').checked = !!prefs.soundEnabled;
+                applyThemeAndCover();
+            }
+            renderAll();
+        }
+
+        // ==========================================
+        // 5. GOOGLE CALENDAR API (NOTIFIKASI iPHONE)
+        // ==========================================
+        async function syncSingleTaskToCalendar(task) {
+            if (!task.time || !task.date) return false;
+
+            if (googleState.demoMode || googleState.accessToken === 'demo-token') {
+                task.calendarEventId = task.calendarEventId || 'demo-cal-' + task.id;
+                return true;
+            }
+            if (!navigator.onLine || !hasValidGoogleToken()) return false;
+
+            const startDate = new Date(`${task.date}T${task.time}:00`);
+            if (Number.isNaN(startDate.getTime())) return false;
+            const endDate = new Date(startDate.getTime() + 30 * 60000);
+            const tzOffset = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
+
+            const eventBody = {
+                summary: `[Life Planner] ${task.title}`,
+                description: `Kategori: ${task.category} | Prioritas: ${task.priority || 'Sedang'}\n${task.notes || ''}`.trim(),
+                start: { dateTime: startDate.toISOString(), timeZone: tzOffset },
+                end: { dateTime: endDate.toISOString(), timeZone: tzOffset },
+                reminders: {
+                    useDefault: false,
+                    overrides: [{ method: 'popup', minutes: 0 }]
+                }
+            };
+
+            const url = task.calendarEventId
+                ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(task.calendarEventId)}`
+                : 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+            const res = await fetch(url, {
+                method: task.calendarEventId ? 'PATCH' : 'POST',
+                headers: {
+                    Authorization: `Bearer ${googleState.accessToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(eventBody)
+            });
+
+            if (!res.ok) return false;
+            const created = await res.json();
+            task.calendarEventId = created.id;
+            return true;
+        }
+
+        async function syncAllTasksToCalendar() {
+            const schedulable = tasks.filter(t => t.status !== 'done' && t.time && t.reminder !== false);
+            if (schedulable.length === 0) {
+                showToast('Tidak Ada Jadwal', 'Tambahkan jam pengingat pada tugas untuk disinkronkan.');
+                return;
+            }
+            if (!googleState.demoMode && !hasValidGoogleToken()) {
+                showToast('Login Diperlukan', 'Login Google dulu agar jadwal masuk ke Google Calendar iPhone.');
+                switchPage('google');
+                return;
+            }
+
+            let okCount = 0;
+            for (const t of schedulable) {
+                const ok = await syncSingleTaskToCalendar(t);
+                if (ok) okCount++;
+            }
+            saveTasks(false);
+            renderAll();
+            showToast('Calendar Tersinkron', `${okCount} jadwal siap memicu notifikasi native di iPhone.`);
+        }
+
+        // ==========================================
+        // 6. NOTIFIKASI WEB + LONCENG + UI HELPERS
+        // ==========================================
+        function playChime() {
+            if (!prefs.soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                [587.33, 880].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                    gain.gain.setValueAtTime(0, now + idx * 0.14);
+                    gain.gain.linearRampToValueAtTime(0.14, now + idx * 0.14 + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.9);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.9);
+                });
+            } catch (e) { console.warn(e); }
+        }
+
+        function updateNotificationBadges() {
+            const sideStatus = document.getElementById('sidebar-notif-status');
+            const sideBtn = document.getElementById('sidebar-enable-notif-btn');
+            if (!('Notification' in window)) {
+                sideStatus.textContent = 'Web N/A';
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                sideStatus.textContent = 'Aktif';
+                sideStatus.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
+                sideBtn.classList.add('opacity-60');
+            }
+        }
+
+        async function requestNotificationPermission() {
+            if (!('Notification' in window)) return;
+            const res = await Notification.requestPermission();
+            updateNotificationBadges();
+            if (res === 'granted') {
+                playChime();
+                showToast('Notifikasi Web Aktif', 'Gunakan juga Google Calendar untuk alarm iPhone.');
+            }
+        }
+
+        function toggleSound(val) { prefs.soundEnabled = val; savePrefs(); if (val) playChime(); }
+
+        function triggerReminder(title, body) {
+            playChime();
+            showToast(title, body);
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try { new Notification(title, { body }); } catch (e) {}
+            }
+        }
+
+        function testNotification() {
+            triggerReminder('Tes Notifikasi • Life Planner', 'Bunyi lonceng & toast aktif.');
+        }
+
+        function showToast(title, desc) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'pointer-events-auto toast-enter bg-white dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder shadow-xl rounded-lg p-3.5 flex items-start gap-3';
+            el.innerHTML = `
+                <div class="w-7 h-7 rounded-md bg-blue-50 dark:bg-blue-900/30 text-notion-blue flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold truncate">${escapeHtml(title)}</p>
+                    <p class="text-xs text-notion-muted dark:text-notion-darkMuted mt-0.5 leading-snug">${escapeHtml(desc)}</p>
+                </div>
+            `;
+            container.appendChild(el);
+            lucide.createIcons({ root: el });
+            setTimeout(() => {
+                el.classList.remove('toast-enter');
+                el.classList.add('toast-exit');
+                setTimeout(() => el.remove(), 260);
+            }, 4500);
+        }
+
+        function checkSchedules() {
+            const now = new Date();
+            const today = getTodayStr();
+            const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            let changed = false;
+            tasks.forEach(t => {
+                if (t.status !== 'done' && t.reminder && !t.notified && t.date === today && t.time && t.time <= hm) {
+                    t.notified = true;
+                    changed = true;
+                    triggerReminder(`⏰ Waktunya: ${t.title}`, `${t.category} • ${t.time}`);
+                }
+            });
+            if (changed) { saveTasks(false); renderAll(); }
+        }
+
+        // ==========================================
+        // 7. NAVIGASI, TEMA, CRUD & RENDER
+        // ==========================================
+        const PAGE_META = {
+            home: { title: 'Beranda (Daily HQ)', icon: '🏠' },
+            database: { title: 'Database Tugas & Jadwal', icon: '📋' },
+            habits: { title: 'Pelacak Kebiasaan', icon: '🔁' },
+            notes: { title: 'Catatan & Brain Dump', icon: '📝' },
+            google: { title: 'Ekosistem Google', icon: '☁️' }
+        };
+
+        function switchPage(key) {
+            currentPage = key;
+            document.querySelectorAll('.page-view').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${key}`).classList.remove('hidden');
+            const meta = PAGE_META[key];
+            document.getElementById('page-main-title').textContent = meta.title;
+            document.getElementById('breadcrumb-title').textContent = meta.title;
+            document.getElementById('breadcrumb-icon').textContent = meta.icon;
+
+            document.querySelectorAll('.sidebar-page-btn').forEach(btn => {
+                btn.className = btn.dataset.page === key
+                    ? 'sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] font-medium bg-notion-active dark:bg-white/10 text-notion-text dark:text-notion-darkText transition-colors'
+                    : 'sidebar-page-btn w-full flex items-center gap-2 px-2.5 py-2 rounded text-[13.5px] text-notion-muted dark:text-notion-darkMuted hover:bg-notion-hover dark:hover:bg-white/5 transition-colors';
+            });
+
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                btn.className = btn.dataset.nav === key
+                    ? 'mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-blue'
+                    : 'mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded text-notion-muted';
+            });
+
+            toggleMobileSidebar(false);
+            renderAll();
+        }
+
+        function toggleMobileSidebar(open) {
+            document.getElementById('app-sidebar').classList.toggle('-translate-x-full', !open);
+            document.getElementById('mobile-sidebar-backdrop').classList.toggle('hidden', !open);
+        }
+
+        function toggleDesktopSidebar() {
+            const s = document.getElementById('app-sidebar');
+            const r = document.getElementById('reopen-sidebar-btn');
+            const hidden = s.classList.toggle('md:hidden');
+            r.classList.toggle('hidden', !hidden);
+        }
+
+        function applyThemeAndCover() {
+            document.documentElement.classList.toggle('dark', !!prefs.darkMode);
+            const icon = prefs.darkMode ? 'sun' : 'moon';
+            document.getElementById('theme-icon').setAttribute('data-lucide', icon);
+
+            const cover = document.getElementById('page-cover');
+            const header = document.getElementById('page-header-block');
+            const showBtn = document.getElementById('show-cover-btn');
+            cover.className = `group relative h-28 sm:h-36 w-full bg-gradient-to-r ${COVER_THEMES[prefs.coverIndex]} border-b border-notion-border dark:border-notion-darkBorder transition-all ${prefs.coverVisible ? '' : 'hidden'}`;
+            header.classList.toggle('-mt-9', prefs.coverVisible);
+            header.classList.toggle('mt-6', !prefs.coverVisible);
+            showBtn.classList.toggle('hidden', prefs.coverVisible);
+            lucide.createIcons();
+        }
+
+        function toggleDarkMode() { prefs.darkMode = !prefs.darkMode; savePrefs(); applyThemeAndCover(); }
+        function cycleCoverTheme() { prefs.coverIndex = (prefs.coverIndex + 1) % COVER_THEMES.length; savePrefs(); applyThemeAndCover(); }
+        function toggleCoverVisibility() { prefs.coverVisible = !prefs.coverVisible; savePrefs(); applyThemeAndCover(); }
+        function toggleEmojiPicker() { document.getElementById('emoji-picker-popover').classList.toggle('hidden'); }
+        function setPageEmoji(e) { prefs.pageEmoji = e; savePrefs(); document.getElementById('page-icon-btn').textContent = e; toggleEmojiPicker(); }
+        function refreshQuote() {
+            const cur = document.getElementById('callout-quote-text').textContent.trim();
+            const list = QUOTES.filter(q => q !== cur);
+            document.getElementById('callout-quote-text').textContent = list[Math.floor(Math.random() * list.length)];
+        }
+
+        function setDatabaseViewMode(mode) { prefs.dbViewMode = mode; savePrefs(); renderAll(); }
+        function setDbCategoryFilter(val) { dbCategoryFilter = val; renderAll(); }
+        function setDbPriorityFilter(val) { dbPriorityFilter = val; renderAll(); }
+
+        function getNotionTagStyle(cat) {
+            const m = {
+                Pekerjaan: 'bg-blue-100/80 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+                Pribadi: 'bg-purple-100/80 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+                Kesehatan: 'bg-emerald-100/80 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+                Keuangan: 'bg-amber-100/80 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                Belajar: 'bg-orange-100/80 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300'
+            };
+            return m[cat] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
+        }
+
+        function getPriorityStyle(prio) {
+            const m = {
+                Tinggi: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+                Sedang: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+                Rendah: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+            };
+            return m[prio] || m.Sedang;
+        }
+
+        function renderListView(items) {
+            if (!items.length) return `<div class="py-8 text-center text-xs text-notion-muted border border-dashed border-notion-border dark:border-notion-darkBorder rounded-lg">Belum ada tugas. Klik <strong>+ Baru</strong>.</div>`;
+            const sorted = [...items].sort((a, b) =>
+                (a.status === 'done') - (b.status === 'done') ||
+                (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1) ||
+                (a.time || '99:99').localeCompare(b.time || '99:99')
+            );
+            const today = getTodayStr();
+            return `<div class="divide-y divide-notion-border dark:divide-notion-darkBorder border border-notion-border dark:border-notion-darkBorder rounded-lg overflow-hidden">${sorted.map(t => {
+                const done = t.status === 'done';
+                const dLabel = t.date === today ? 'Hari Ini' : escapeHtml(t.date);
+                const prio = t.priority || 'Sedang';
+                return `<div class="group flex items-center justify-between gap-3 px-3.5 py-2.5 bg-notion-bg dark:bg-notion-darkBg hover:bg-notion-hover dark:hover:bg-white/[0.03]">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <button type="button" onclick="toggleTaskDone('${escapeHtml(t.id)}')" class="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${done ? 'bg-notion-blue border-notion-blue text-white' : 'border-gray-400'}">${done ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}</button>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[13.5px] font-medium truncate ${done ? 'line-through text-notion-muted' : ''}">${escapeHtml(t.title)}</p>
+                            ${t.notes ? `<p class="text-[11.5px] text-notion-muted truncate">${escapeHtml(t.notes)}</p>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${t.calendarEventId ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-notion-blue dark:bg-blue-900/30" title="Tersinkron ke Google Calendar">Cal</span>` : ''}
+                        <span class="text-[10.5px] px-1.5 py-0.5 rounded font-medium ${getPriorityStyle(prio)}">${escapeHtml(prio)}</span>
+                        <span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded font-medium ${getNotionTagStyle(t.category)}">${escapeHtml(t.category)}</span>
+                        <span class="hidden md:inline text-[11.5px] text-notion-muted">${dLabel}${t.time ? ` • ${escapeHtml(t.time)}` : ''}</span>
+                        <button type="button" onclick="openTaskModal('${escapeHtml(t.id)}')" class="p-1.5 rounded text-notion-muted hover:bg-notion-hover" aria-label="Edit tugas"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" onclick="deleteTask('${escapeHtml(t.id)}')" class="p-1.5 rounded text-notion-muted hover:text-rose-600" aria-label="Hapus tugas"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>`;
+            }).join('')}</div>`;
+        }
+
+        function renderKanbanView(items) {
+            const cols = [
+                { key: 'todo', label: 'Belum Mulai', badge: 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' },
+                { key: 'doing', label: 'Sedang Berjalan', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' },
+                { key: 'done', label: 'Selesai', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200' }
+            ];
+            return `<div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">${cols.map(col => {
+                const list = items.filter(t => t.status === col.key);
+                return `<div class="bg-notion-sidebar dark:bg-notion-darkSidebar border border-notion-border dark:border-notion-darkBorder rounded-lg p-2.5 space-y-2">
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded ${col.badge}">${col.label}</span>
+                        <button type="button" onclick="openTaskModal(null,'${col.key}')" class="p-1 text-notion-muted" aria-label="Tambah tugas di kolom ${col.label}"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    ${list.map(t => `<div class="bg-white dark:bg-notion-darkCard border border-notion-border dark:border-notion-darkBorder rounded-md p-3 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="text-[13px] font-medium ${t.status === 'done' ? 'line-through text-notion-muted' : ''}">${escapeHtml(t.title)}</p>
+                            <button type="button" onclick="openTaskModal('${escapeHtml(t.id)}')" class="p-1 text-notion-muted" aria-label="Edit tugas"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                        </div>
+                        <div class="flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-1">
+                                <span class="text-[10.5px] px-1.5 py-0.5 rounded font-medium ${getPriorityStyle(t.priority || 'Sedang')}">${escapeHtml(t.priority || 'Sedang')}</span>
+                                <span class="text-[10.5px] px-1.5 py-0.5 rounded font-medium ${getNotionTagStyle(t.category)}">${escapeHtml(t.category)}</span>
+                            </div>
+                            ${t.time ? `<span class="text-[11px] text-notion-muted">${escapeHtml(t.time)}</span>` : ''}
+                        </div>
+                    </div>`).join('')}
+                </div>`;
+            }).join('')}</div>`;
+        }
+
+        function openTaskModal(id = null, defaultStatus = 'todo') {
+            const modal = document.getElementById('task-modal');
+            if (id) {
+                const t = tasks.find(x => x.id === id);
+                if (!t) return;
+                document.getElementById('modal-title').textContent = 'Edit Tugas';
+                document.getElementById('task-id').value = t.id;
+                document.getElementById('task-calendar-event-id').value = t.calendarEventId || '';
+                document.getElementById('task-title').value = t.title;
+                document.getElementById('task-category').value = t.category;
+                document.getElementById('task-priority').value = t.priority || 'Sedang';
+                document.getElementById('task-status').value = t.status;
+                document.getElementById('task-date').value = t.date;
+                document.getElementById('task-time').value = t.time || '';
+                document.getElementById('task-reminder').checked = t.reminder !== false;
+                document.getElementById('task-notes').value = t.notes || '';
+            } else {
+                document.getElementById('modal-title').textContent = 'Tugas & Pengingat Baru';
+                document.getElementById('task-form').reset();
+                document.getElementById('task-id').value = '';
+                document.getElementById('task-calendar-event-id').value = '';
+                document.getElementById('task-priority').value = 'Sedang';
+                document.getElementById('task-status').value = defaultStatus;
+                document.getElementById('task-date').value = getTodayStr();
+                document.getElementById('task-time').value = getOffsetTime(20);
+                document.getElementById('task-reminder').checked = true;
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTaskModal() {
+            const modal = document.getElementById('task-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveTask(e) {
+            e.preventDefault();
+            const id = document.getElementById('task-id').value;
+            const data = {
+                title: document.getElementById('task-title').value.trim(),
+                category: document.getElementById('task-category').value,
+                priority: document.getElementById('task-priority').value,
+                status: document.getElementById('task-status').value,
+                date: document.getElementById('task-date').value,
+                time: document.getElementById('task-time').value,
+                reminder: document.getElementById('task-reminder').checked,
+                notes: document.getElementById('task-notes').value.trim(),
+                calendarEventId: document.getElementById('task-calendar-event-id').value || '',
+                updatedAt: new Date().toISOString()
+            };
+
+            let targetTask;
+            if (id) {
+                const idx = tasks.findIndex(t => t.id === id);
+                if (idx !== -1) {
+                    const resetNotif = tasks[idx].time !== data.time || tasks[idx].date !== data.date;
+                    tasks[idx] = { ...tasks[idx], ...data, notified: resetNotif ? false : tasks[idx].notified };
+                    targetTask = tasks[idx];
+                }
+            } else {
+                targetTask = { id: 't-' + Date.now(), ...data, notified: false };
+                tasks.unshift(targetTask);
+            }
+
+            if (targetTask && targetTask.reminder && targetTask.time && (googleState.demoMode || hasValidGoogleToken())) {
+                await syncSingleTaskToCalendar(targetTask);
+            }
+
+            saveTasks(true);
+            closeTaskModal();
+            renderAll();
+        }
+
+        function toggleTaskDone(id) {
+            const t = tasks.find(x => x.id === id);
+            if (!t) return;
+            t.status = t.status === 'done' ? 'todo' : 'done';
+            t.updatedAt = new Date().toISOString();
+            saveTasks(true);
+            renderAll();
+        }
+
+        function deleteTask(id) { tasks = tasks.filter(t => t.id !== id); saveTasks(true); renderAll(); }
+        function addHabit(e) { e.preventDefault(); const inp = document.getElementById('new-habit-input'); if (!inp.value.trim()) return; habits.push({ id: 'h-' + Date.now(), name: inp.value.trim(), streak: 0, lastDone: null }); inp.value = ''; saveHabits(true); renderAll(); }
+        function toggleHabit(id) {
+            const h = habits.find(x => x.id === id); if (!h) return;
+            const today = getTodayStr();
+            if (h.lastDone === today) { h.lastDone = null; h.streak = Math.max(0, h.streak - 1); }
+            else { h.lastDone = today; h.streak += 1; }
+            saveHabits(true); renderAll();
+        }
+        function deleteHabit(id) { habits = habits.filter(h => h.id !== id); saveHabits(true); renderAll(); }
+
+        function handleQuickNoteInput(val) {
+            notesText = val;
+            document.getElementById('home-quick-note').value = val;
+            document.getElementById('full-notes-editor').value = val;
+            clearTimeout(noteDebounce);
+            noteDebounce = setTimeout(() => {
+                localStorage.setItem(KEYS.NOTES, notesText);
+                const b = document.getElementById('home-note-saved');
+                b.classList.remove('opacity-0');
+                setTimeout(() => b.classList.add('opacity-0'), 1400);
+                scheduleAutoSync();
+            }, 350);
+        }
+
+        function insertNoteTemplate(s) {
+            const ed = document.getElementById('full-notes-editor');
+            handleQuickNoteInput((ed.value ? ed.value + '\n' : '') + s);
+            ed.focus();
+        }
+
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('prop-date').textContent = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            document.getElementById('topbar-clock').textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
+        }
+
+        function renderAll() {
+            const today = getTodayStr();
+            const todayTasks = tasks.filter(t => t.date === today);
+            const done = todayTasks.filter(t => t.status === 'done').length;
+            const pct = todayTasks.length ? Math.round((done / todayTasks.length) * 100) : 0;
+            document.getElementById('prop-progress-bar').style.width = `${pct}%`;
+            document.getElementById('prop-progress-text').textContent = `${pct}% (${done}/${todayTasks.length})`;
+
+            document.querySelectorAll('.db-view-btn').forEach(btn => {
+                btn.className = btn.dataset.dbview === prefs.dbViewMode
+                    ? 'db-view-btn flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-white dark:bg-notion-darkBg shadow-sm'
+                    : 'db-view-btn flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium text-notion-muted dark:text-notion-darkMuted';
+            });
+
+            const renderer = prefs.dbViewMode === 'kanban' ? renderKanbanView : renderListView;
+            document.getElementById('home-database-container').innerHTML = renderer(todayTasks);
+            const filtered = tasks.filter(t =>
+                (dbCategoryFilter === 'all' || t.category === dbCategoryFilter) &&
+                (dbPriorityFilter === 'all' || (t.priority || 'Sedang') === dbPriorityFilter)
+            );
+            document.getElementById('full-database-container').innerHTML = renderer(filtered);
+
+            document.getElementById('home-habits-list').innerHTML = habits.map(h => {
+                const isDone = h.lastDone === today;
+                return `<button type="button" onclick="toggleHabit('${escapeHtml(h.id)}')" class="w-full flex items-center justify-between px-2.5 py-2 rounded hover:bg-notion-hover dark:hover:bg-white/5 text-left">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${isDone ? 'bg-notion-blue border-notion-blue text-white' : 'border-gray-400'}">${isDone ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}</span>
+                        <span class="text-[13.5px] truncate ${isDone ? 'line-through text-notion-muted' : ''}">${escapeHtml(h.name)}</span>
+                    </div>
+                    <span class="text-xs text-notion-muted ml-2">🔥 ${h.streak}h</span>
+                </button>`;
+            }).join('');
+
+            document.getElementById('full-habits-table').innerHTML = habits.map(h => {
+                const isDone = h.lastDone === today;
+                return `<div class="grid grid-cols-12 items-center px-3.5 py-2.5">
+                    <button type="button" onclick="toggleHabit('${escapeHtml(h.id)}')" class="col-span-7 sm:col-span-8 flex items-center gap-3 text-left">
+                        <span class="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${isDone ? 'bg-notion-blue border-notion-blue text-white' : 'border-gray-400'}">${isDone ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}</span>
+                        <span class="text-[13.5px] font-medium ${isDone ? 'line-through text-notion-muted' : ''}">${escapeHtml(h.name)}</span>
+                    </button>
+                    <div class="col-span-3 sm:col-span-2 text-center text-xs font-medium text-amber-600">🔥 ${h.streak} hari</div>
+                    <div class="col-span-2 text-right"><button type="button" onclick="deleteHabit('${escapeHtml(h.id)}')" class="p-1.5 text-notion-muted hover:text-rose-600" aria-label="Hapus kebiasaan"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>
+                </div>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function registerServiceWorkerSafely() {
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+                });
+            }
+        }
+
+        window.addEventListener('online', () => {
+            updateGoogleUI();
+            if (pendingSyncQueue && googleState.autoSync) {
+                syncToGoogleDrive(true);
+            }
+        });
+        window.addEventListener('offline', () => updateGoogleUI());
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeTaskModal();
+                document.getElementById('emoji-picker-popover').classList.add('hidden');
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            updateDateTime();
+            updateNotificationBadges();
+            renderAll();
+            setInterval(updateDateTime, 1000);
+            setInterval(checkSchedules, 10000);
+        });
+        registerServiceWorkerSafely();
+    </script>
+</body>
+</html>
