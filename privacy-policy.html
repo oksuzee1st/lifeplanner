@@ -1,32 +1,9 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Kebijakan Privasi — Life Planner</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.65; color: #1f2328; }
-    h1, h2 { line-height: 1.3; }
-    code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
-  </style>
-</head>
-<body>
-  <h1>Kebijakan Privasi — Life Planner</h1>
-  <p>Berlaku untuk rilis web &amp; PWA saat ini.</p>
-
-  <h2>1. Data yang Diproses</h2>
-  <p>Life Planner menyimpan tugas, kebiasaan, dan catatan Anda secara lokal di browser untuk mode offline. Jika Anda mengaktifkan login Google, aplikasi menyinkronkan file <code>life-planner.json</code> ke Google Drive Anda.</p>
-
-  <h2>2. Izin Google (OAuth)</h2>
-  <ul>
-    <li><code>drive.file</code>: hanya untuk membuat, membaca, dan memperbarui folder/file yang dibuat oleh aplikasi ini di Google Drive Anda.</li>
-    <li><code>calendar.events</code>: hanya bila Anda mengaktifkan sinkronisasi jadwal ke Google Calendar untuk pengingat perangkat.</li>
-  </ul>
-
-  <h2>3. Penyimpanan &amp; Berbagi Data</h2>
-  <p>Data planner Anda tidak dijual, disewakan, atau dikirim ke server pihak ketiga milik pengembang. Anda dapat mencabut akses kapan saja dari pengaturan akun Google.</p>
-
-  <h2>4. Kontak</h2>
-  <p>Pertanyaan terkait privasi dapat dikirim ke: <a href="mailto:admin@domainanda.com">admin@domainanda.com</a></p>
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Kebijakan Privasi — Life Planner</title></head>
+<body style="font-family:sans-serif;max-width:720px;margin:40px auto;padding:0 16px;line-height:1.6;">
+  <h1>Kebijakan Privasi Life Planner</h1>
+  <p>Life Planner menyimpan data per akun di browser (<code>localStorage</code>) dan secara opsional mencadangkannya ke file <code>life-planner-backup.json</code> di Google Drive milik Anda (scope <code>drive.file</code>) serta membuat pengingat di Google Calendar (scope <code>calendar.events</code>).</p>
+  <p>Tidak ada server backend pihak ketiga yang mengumpulkan atau menjual data Anda.</p>
 </body>
 </html>

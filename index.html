@@ -4,16 +4,46 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Life Planner</title>
-  <meta name="description" content="Life planner bergaya Notion dengan mode lokal-first, PWA offline, Google Drive, dan Google Calendar." />
+  <meta name="description" content="Life planner PWA dengan login Google, backup Drive, sinkronisasi Calendar, dan mode offline." />
   <meta name="theme-color" content="#141518" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <section id="login-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-badge">LP</div>
+        <div>
+          <h1 class="auth-title">Life Planner</h1>
+          <div class="auth-sub">Masuk dengan akun Google untuk memuat profil, backup Drive, dan pengingat Calendar.</div>
+        </div>
+      </div>
+
+      <div class="auth-features">
+        <div class="auth-feat">Profil otomatis dari akun Google yang login</div>
+        <div class="auth-feat">Auto-restore &amp; backup <code>life-planner-backup.json</code></div>
+        <div class="auth-feat">Sinkronisasi tugas bertanggal ke Google Calendar</div>
+      </div>
+
+      <div class="auth-actions">
+        <button id="auth-google-btn" class="btn primary full" type="button" onclick="loginGoogle()">Masuk dengan Google</button>
+        <button class="btn full" type="button" onclick="enterLocalMode()">Lanjut Mode Lokal</button>
+      </div>
+
+      <div id="auth-status" class="item-meta center"></div>
+      <div class="auth-footer">
+        <button class="link-btn" type="button" onclick="toggleTheme()">Ganti Tema</button>
+        <span>•</span>
+        <a href="./privacy-policy.html">Kebijakan Privasi</a>
+      </div>
+    </div>
+  </section>
+
   <div id="backdrop" class="backdrop" onclick="toggleSidebar(false)"></div>
 
-  <div class="app-shell">
+  <div id="app-shell" class="app-shell hidden">
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-top">
         <div class="brand">
@@ -25,35 +55,25 @@
       </div>
 
       <div class="card account-card">
-        <div id="avatar-fallback" class="avatar">HS</div>
+        <div id="avatar-box" class="avatar">LP</div>
         <div class="account-meta">
-          <div id="profile-name" class="account-name">Haidar</div>
-          <div id="profile-sub" class="account-sub">Penyimpanan lokal</div>
+          <div id="profile-name" class="account-name">Akun Google</div>
+          <div id="profile-sub" class="account-sub">Belum terhubung</div>
         </div>
       </div>
 
       <div class="section-label">Halaman</div>
       <nav class="nav-list">
-        <button class="nav-btn active" data-view="home" onclick="switchView('home')">
-          <span>🏠</span><span class="label">Beranda (Daily HQ)</span>
-        </button>
-        <button class="nav-btn" data-view="tasks" onclick="switchView('tasks')">
-          <span>📋</span><span class="label">Tugas & Pengingat</span>
-        </button>
-        <button class="nav-btn" data-view="habits" onclick="switchView('habits')">
-          <span>🔁</span><span class="label">Habit Harian</span>
-        </button>
-        <button class="nav-btn" data-view="notes" onclick="switchView('notes')">
-          <span>📝</span><span class="label">Catatan</span>
-        </button>
-        <button class="nav-btn" data-view="google" onclick="switchView('google')">
-          <span>☁️</span><span class="label">Ekosistem Google & Profil</span>
-        </button>
+        <button class="nav-btn active" data-view="home" onclick="switchView('home')">🏠 <span class="label">Beranda</span></button>
+        <button class="nav-btn" data-view="tasks" onclick="switchView('tasks')">📋 <span class="label">Tugas &amp; Pengingat</span></button>
+        <button class="nav-btn" data-view="habits" onclick="switchView('habits')">🔁 <span class="label">Habit Harian</span></button>
+        <button class="nav-btn" data-view="notes" onclick="switchView('notes')">📝 <span class="label">Catatan</span></button>
+        <button class="nav-btn" data-view="google" onclick="switchView('google')">☁️ <span class="label">Akun &amp; Sinkronisasi</span></button>
       </nav>
 
       <div class="card">
         <div class="status-row">
-          <span class="section-label" style="padding:0;">Pengingat & Drive</span>
+          <span class="section-label no-pad">Drive &amp; Notif</span>
           <span id="sync-pill" class="pill off">Belum Aktif</span>
         </div>
         <div class="btn-grid">
@@ -64,7 +84,7 @@
           <span>Bunyi Lonceng</span>
           <input id="bell-toggle" type="checkbox" checked onchange="toggleBell(this.checked)" />
         </div>
-        <button class="btn full" type="button" onclick="testBellAndNotif()">Tes Bunyi & Notifikasi</button>
+        <button class="btn full" type="button" onclick="testBellAndNotif()">Tes Bunyi &amp; Notifikasi</button>
       </div>
     </aside>
 
@@ -72,14 +92,14 @@
       <header class="topbar">
         <div class="topbar-left">
           <button class="icon-btn" type="button" onclick="toggleSidebar(true)">☰</button>
-          <div id="page-title" class="topbar-title">Beranda (Daily HQ)</div>
+          <div id="page-title" class="topbar-title">Beranda</div>
         </div>
         <div class="topbar-right">
           <span id="net-pill" class="pill on">Online</span>
-          <button class="icon-btn" type="button" onclick="exportJSON()">Ekspor JSON</button>
+          <button class="icon-btn" type="button" onclick="exportJSON()">Ekspor</button>
+          <button class="icon-btn" type="button" onclick="logoutAccount()">Keluar</button>
         </div>
       </header>
-
       <section id="content" class="content"></section>
     </main>
   </div>
@@ -87,542 +107,9 @@
   <div id="toast" class="toast"></div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script>
-    const STORAGE_KEY = 'life_planner_state_v2';
-    const DRIVE_FILE_NAME = 'life-planner-backup.json';
-    const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
-    const DEFAULT_GOOGLE_CLIENT_ID = '132248388096-9epm5pr9fils53dkj84dul7q9vrpf9kn.apps.googleusercontent.com';
-
-    const DEFAULT_STATE = {
-      profile: {
-        name: 'Haidar',
-        subtitle: 'Penyimpanan lokal',
-        email: '',
-        googleSignedIn: false
-      },
-      settings: {
-        bellEnabled: true,
-        googleClientId: DEFAULT_GOOGLE_CLIENT_ID,
-        driveFileId: '',
-        lastSync: ''
-      },
-      tasks: [
-        { id: 't1', title: 'Review target harian & prioritas', dueDate: '', dueTime: '08:00', done: false }
-      ],
-      habits: [
-        { id: 'h1', title: 'Cek checklist pagi', streak: 0, doneToday: false }
-      ],
-      notes: [
-        { id: 'n1', title: 'Catatan Cepat', body: 'Data tersimpan otomatis di perangkat ini. Gunakan menu Ekosistem Google & Profil untuk backup Drive.' }
-      ]
-    };
-
-    let state = loadState();
-    let currentView = 'home';
-    let googleAccessToken = '';
-    let tokenClient = null;
-    let showFullClientId = false;
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
-        const parsed = JSON.parse(raw);
-        const merged = {
-          ...structuredClone(DEFAULT_STATE),
-          ...parsed,
-          profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
-          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) }
-        };
-        if (!merged.settings.googleClientId) {
-          merged.settings.googleClientId = DEFAULT_GOOGLE_CLIENT_ID;
-        }
-        return merged;
-      } catch {
-        return structuredClone(DEFAULT_STATE);
-      }
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderSidebarProfile();
-      renderSyncStatus();
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, (m) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-
-    function getInitials(name) {
-      const parts = (name || 'LP').trim().split(/\s+/);
-      return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'LP';
-    }
-
-    function maskClientId(id = '') {
-      const clean = id.trim();
-      if (!clean) return 'Belum diatur';
-      if (clean.length < 16) return '••••••••';
-      return `${clean.slice(0, 6)}••••••••${clean.slice(-10)}`;
-    }
-
-    function buildDateOptions(selected = '') {
-      const options = ['<option value="">Tanpa tanggal</option>'];
-      const now = new Date();
-      for (let i = 0; i < 60; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-        const iso = d.toISOString().slice(0, 10);
-        const label = d.toLocaleDateString('id-ID', {
-          weekday: 'short',
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric'
-        });
-        options.push(`<option value="${iso}" ${selected === iso ? 'selected' : ''}>${label}</option>`);
-      }
-      return options.join('');
-    }
-
-    function buildTimeOptions(selected = '09:00') {
-      const options = ['<option value="">Tanpa jam</option>'];
-      for (let h = 0; h < 24; h++) {
-        for (const m of ['00', '30']) {
-          const val = `${String(h).padStart(2, '0')}:${m}`;
-          options.push(`<option value="${val}" ${selected === val ? 'selected' : ''}>${val} WIB</option>`);
-        }
-      }
-      return options.join('');
-    }
-
-    function renderSidebarProfile() {
-      document.getElementById('avatar-fallback').textContent = getInitials(state.profile.name);
-      document.getElementById('profile-name').textContent = state.profile.name || 'Profil Lokal';
-      document.getElementById('profile-sub').textContent =
-        state.profile.googleSignedIn && state.profile.email
-          ? `${state.profile.email} • Google`
-          : (state.profile.subtitle || 'Penyimpanan lokal');
-      document.getElementById('bell-toggle').checked = !!state.settings.bellEnabled;
-    }
-
-    function renderSyncStatus() {
-      const pill = document.getElementById('sync-pill');
-      const active = !!(state.profile.googleSignedIn && googleAccessToken);
-      pill.textContent = active ? 'Terhubung' : 'Belum Aktif';
-      pill.className = `pill ${active ? 'on' : 'off'}`;
-    }
-
-    function toggleTheme() {
-      document.documentElement.classList.toggle('dark');
-    }
-
-    function toggleSidebar(forceOpen) {
-      const sb = document.getElementById('sidebar');
-      const bd = document.getElementById('backdrop');
-      const willOpen = typeof forceOpen === 'boolean' ? forceOpen : sb.classList.contains('collapsed');
-      sb.classList.toggle('collapsed', !willOpen);
-      bd.classList.toggle('open', willOpen && window.innerWidth <= 820);
-    }
-
-    function switchView(view) {
-      currentView = view;
-      document.querySelectorAll('.nav-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.view === view);
-      });
-      const titles = {
-        home: 'Beranda (Daily HQ)',
-        tasks: 'Tugas & Pengingat',
-        habits: 'Habit Harian',
-        notes: 'Catatan',
-        google: 'Ekosistem Google & Profil'
-      };
-      document.getElementById('page-title').textContent = titles[view] || 'Life Planner';
-      renderContent();
-      if (window.innerWidth <= 820) toggleSidebar(false);
-    }
-
-    function toggleBell(enabled) {
-      state.settings.bellEnabled = !!enabled;
-      saveState();
-      showToast(enabled ? 'Bunyi lonceng aktif' : 'Bunyi lonceng mati');
-    }
-
-    function playChime() {
-      if (!state.settings.bellEnabled) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.56);
-      } catch {}
-    }
-
-    async function requestNotifPermission() {
-      if (!('Notification' in window)) {
-        showToast('Browser ini tidak mendukung Notifikasi');
-        return;
-      }
-      const res = await Notification.requestPermission();
-      showToast(res === 'granted' ? 'Izin notifikasi diberikan' : 'Izin notifikasi ditolak');
-    }
-
-    function testBellAndNotif() {
-      playChime();
-      if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification('Life Planner', { body: 'Tes bunyi lonceng & notifikasi berhasil.' });
-      } else {
-        showToast('Lonceng berbunyi');
-      }
-    }
-
-    function exportJSON() {
-      const safeState = {
-        ...state,
-        settings: { ...state.settings, driveFileId: '' }
-      };
-      const blob = new Blob([JSON.stringify(safeState, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `life-planner-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Backup JSON diunduh');
-    }
-
-    function importJSON(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          state = {
-            ...structuredClone(DEFAULT_STATE),
-            ...parsed,
-            profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
-            settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) }
-          };
-          if (!state.settings.googleClientId) {
-            state.settings.googleClientId = DEFAULT_GOOGLE_CLIENT_ID;
-          }
-          saveState();
-          renderContent();
-          showToast('Backup JSON berhasil diimpor');
-        } catch {
-          showToast('File JSON tidak valid');
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function saveProfileForm() {
-      state.profile.name = document.getElementById('inp-profile-name').value.trim() || 'Profil Lokal';
-      state.profile.subtitle = document.getElementById('inp-profile-sub').value.trim() || 'Penyimpanan lokal';
-      saveState();
-      showToast('Profil lokal disimpan');
-    }
-
-    function saveClientIdOverride() {
-      const val = document.getElementById('inp-client-id').value.trim();
-      state.settings.googleClientId = val || DEFAULT_GOOGLE_CLIENT_ID;
-      saveState();
-      renderContent();
-      showToast('Client ID diperbarui');
-    }
-
-    function toggleClientIdMask() {
-      showFullClientId = !showFullClientId;
-      renderContent();
-    }
-
-    function loginGoogle() {
-      const clientId = (state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
-      if (!window.google?.accounts?.oauth2) {
-        showToast('SDK Google belum siap, coba lagi sebentar');
-        return;
-      }
-      tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: SCOPES,
-        callback: async (resp) => {
-          if (resp.error) {
-            showToast(`Login gagal: ${resp.error}`);
-            return;
-          }
-          googleAccessToken = resp.access_token;
-          state.profile.googleSignedIn = true;
-          try {
-            const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-              headers: { Authorization: `Bearer ${googleAccessToken}` }
-            });
-            if (infoRes.ok) {
-              const info = await infoRes.json();
-              if (info.name) state.profile.name = info.name;
-              if (info.email) state.profile.email = info.email;
-            }
-          } catch {}
-          saveState();
-          renderContent();
-          showToast('Login Google berhasil');
-        }
-      });
-      tokenClient.requestAccessToken({ prompt: 'consent' });
-    }
-
-    async function saveToGoogleDrive() {
-      if (!googleAccessToken) {
-        loginGoogle();
-        return;
-      }
-      const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
-      const form = new FormData();
-      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-      form.append('file', new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-
-      const method = state.settings.driveFileId ? 'PATCH' : 'POST';
-      const url = state.settings.driveFileId
-        ? `https://www.googleapis.com/upload/drive/v3/files/${state.settings.driveFileId}?uploadType=multipart`
-        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-
-      try {
-        const res = await fetch(url, {
-          method,
-          headers: { Authorization: `Bearer ${googleAccessToken}` },
-          body: form
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data.id) state.settings.driveFileId = data.id;
-        state.settings.lastSync = new Date().toLocaleString('id-ID');
-        saveState();
-        showToast('Backup tersimpan ke Google Drive');
-      } catch (e) {
-        showToast(`Gagal simpan Drive: ${e.message}`);
-      }
-    }
-
-    function addTask() {
-      const title = document.getElementById('task-title').value.trim();
-      const dueDate = document.getElementById('task-date').value;
-      const dueTime = document.getElementById('task-time').value;
-      if (!title) return;
-      state.tasks.unshift({ id: 't' + Date.now(), title, dueDate, dueTime, done: false });
-      saveState();
-      renderContent();
-      showToast('Tugas ditambahkan');
-    }
-
-    function toggleTask(id) {
-      const t = state.tasks.find((x) => x.id === id);
-      if (t) t.done = !t.done;
-      saveState();
-      renderContent();
-    }
-
-    function deleteTask(id) {
-      state.tasks = state.tasks.filter((x) => x.id !== id);
-      saveState();
-      renderContent();
-    }
-
-    function addHabit() {
-      const title = document.getElementById('habit-title').value.trim();
-      if (!title) return;
-      state.habits.unshift({ id: 'h' + Date.now(), title, streak: 0, doneToday: false });
-      saveState();
-      renderContent();
-    }
-
-    function toggleHabit(id) {
-      const h = state.habits.find((x) => x.id === id);
-      if (!h) return;
-      h.doneToday = !h.doneToday;
-      h.streak = h.doneToday ? h.streak + 1 : Math.max(0, h.streak - 1);
-      saveState();
-      renderContent();
-    }
-
-    function addNote() {
-      const title = document.getElementById('note-title').value.trim() || 'Catatan';
-      const body = document.getElementById('note-body').value.trim();
-      if (!body) return;
-      state.notes.unshift({ id: 'n' + Date.now(), title, body });
-      saveState();
-      renderContent();
-    }
-
-    function renderContent() {
-      const box = document.getElementById('content');
-
-      if (currentView === 'home') {
-        const pending = state.tasks.filter((t) => !t.done).length;
-        const doneHabits = state.habits.filter((h) => h.doneToday).length;
-        box.innerHTML = `
-          <div class="stats">
-            <div class="card"><div class="item-meta">Tugas Aktif</div><div class="stat-num">${pending}</div></div>
-            <div class="card"><div class="item-meta">Habit Selesai</div><div class="stat-num">${doneHabits}/${state.habits.length}</div></div>
-            <div class="card"><div class="item-meta">Catatan</div><div class="stat-num">${state.notes.length}</div></div>
-          </div>
-          <div class="grid-2">
-            <div class="card">
-              <h3 style="margin:0 0 10px;">Tugas Prioritas</h3>
-              <div class="list">
-                ${state.tasks.slice(0, 5).map((t) => `
-                  <div class="item">
-                    <div class="item-left">
-                      <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
-                      <div>
-                        <div class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</div>
-                        ${(t.dueDate || t.dueTime) ? `<div class="item-meta">${escapeHtml(t.dueDate)} ${escapeHtml(t.dueTime)}</div>` : ''}
-                      </div>
-                    </div>
-                  </div>
-                `).join('') || '<div class="item-meta">Belum ada tugas.</div>'}
-              </div>
-            </div>
-            <div class="card">
-              <h3 style="margin:0 0 10px;">Ringkasan Sinkronisasi</h3>
-              <div class="item-meta">Profil: <strong>${escapeHtml(state.profile.name)}</strong></div>
-              <div class="item-meta">Backup Drive terakhir: ${escapeHtml(state.settings.lastSync || 'Belum pernah')}</div>
-            </div>
-          </div>
-        `;
-      } else if (currentView === 'tasks') {
-        box.innerHTML = `
-          <div class="card">
-            <div class="task-form-grid">
-              <input id="task-title" type="text" placeholder="Tambah tugas atau pengingat..." />
-              <select id="task-date">${buildDateOptions()}</select>
-              <select id="task-time">${buildTimeOptions('09:00')}</select>
-              <button class="btn primary" type="button" onclick="addTask()">Tambah</button>
-            </div>
-            <div class="list">
-              ${state.tasks.map((t) => `
-                <div class="item">
-                  <div class="item-left">
-                    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
-                    <div>
-                      <div class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</div>
-                      ${(t.dueDate || t.dueTime) ? `<div class="item-meta">📅 ${escapeHtml(t.dueDate || '-')} • 🕒 ${escapeHtml(t.dueTime || '-')}</div>` : ''}
-                    </div>
-                  </div>
-                  <button class="icon-btn" type="button" onclick="deleteTask('${t.id}')">Hapus</button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      } else if (currentView === 'habits') {
-        box.innerHTML = `
-          <div class="card">
-            <div class="task-form-grid" style="grid-template-columns: 1fr auto;">
-              <input id="habit-title" type="text" placeholder="Nama habit harian..." />
-              <button class="btn primary" type="button" onclick="addHabit()">Tambah</button>
-            </div>
-            <div class="list">
-              ${state.habits.map((h) => `
-                <div class="item">
-                  <div class="item-left">
-                    <input type="checkbox" ${h.doneToday ? 'checked' : ''} onchange="toggleHabit('${h.id}')" />
-                    <div>
-                      <div class="item-title ${h.doneToday ? 'done' : ''}">${escapeHtml(h.title)}</div>
-                      <div class="item-meta">Streak: ${h.streak} hari</div>
-                    </div>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      } else if (currentView === 'notes') {
-        box.innerHTML = `
-          <div class="card form-stack">
-            <input id="note-title" type="text" placeholder="Judul catatan..." />
-            <textarea id="note-body" rows="3" placeholder="Tulis catatan..."></textarea>
-            <button class="btn primary" style="align-self:flex-start;" type="button" onclick="addNote()">Simpan Catatan</button>
-          </div>
-          <div class="grid-2">
-            ${state.notes.map((n) => `
-              <div class="card">
-                <h3 style="margin:0 0 6px;">${escapeHtml(n.title)}</h3>
-                <div class="item-meta" style="color:var(--text); white-space:pre-wrap;">${escapeHtml(n.body)}</div>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      } else if (currentView === 'google') {
-        const currentId = state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID;
-        box.innerHTML = `
-          <div class="grid-2">
-            <div class="card form-stack">
-              <h3 style="margin:0;">Profil Lokal</h3>
-              <input id="inp-profile-name" type="text" value="${escapeHtml(state.profile.name)}" placeholder="Nama tampilan" />
-              <input id="inp-profile-sub" type="text" value="${escapeHtml(state.profile.subtitle)}" placeholder="Keterangan penyimpanan" />
-              <button class="btn primary" type="button" onclick="saveProfileForm()">Simpan Profil</button>
-            </div>
-            <div class="card form-stack">
-              <h3 style="margin:0;">Google OAuth & Drive</h3>
-              <div class="masked-box">
-                <span>${escapeHtml(showFullClientId ? currentId : maskClientId(currentId))}</span>
-                <button class="icon-btn" type="button" onclick="toggleClientIdMask()">${showFullClientId ? 'Samarkan' : 'Tampilkan'}</button>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button class="btn primary" type="button" onclick="loginGoogle()">Login Google</button>
-                <button class="btn" type="button" onclick="saveToGoogleDrive()">Simpan Drive</button>
-              </div>
-              <details class="advanced">
-                <summary>Pengaturan Lanjutan (Override Client ID)</summary>
-                <div class="form-stack" style="margin-top:10px;">
-                  <input id="inp-client-id" type="text" value="${escapeHtml(currentId)}" placeholder="Client ID opsional" />
-                  <button class="btn" type="button" onclick="saveClientIdOverride()">Simpan Override</button>
-                </div>
-              </details>
-              <div class="item-meta">Privasi: <a href="./privacy-policy.html" style="color:var(--accent);">privacy-policy.html</a></div>
-            </div>
-          </div>
-          <div class="card form-stack">
-            <h3 style="margin:0;">Impor Backup JSON</h3>
-            <input type="file" accept="application/json" onchange="importJSON(this.files[0])" />
-          </div>
-        `;
-      }
-    }
-
-    function updateNetPill() {
-      const pill = document.getElementById('net-pill');
-      const online = navigator.onLine;
-      pill.textContent = online ? 'Online' : 'Offline';
-      pill.className = `pill ${online ? 'on' : 'off'}`;
-    }
-
-    window.addEventListener('online', updateNetPill);
-    window.addEventListener('offline', updateNetPill);
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-      });
-    }
-
-    renderSidebarProfile();
-    renderSyncStatus();
-    updateNetPill();
-    renderContent();
-  </script>
+  <script src="./js/config.js"></script>
+  <script src="./js/google.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>
