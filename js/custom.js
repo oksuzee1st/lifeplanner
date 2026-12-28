@@ -315,6 +315,8 @@ VIEWS.goals = () => {
     ${panel('Journey', `<div class="quick-add journal"><input id="journal-title" type="text" placeholder="Apa kemajuan hari ini?" aria-label="Catatan journey" />
       <label class="btn"><span id="photo-label">${pickedPhoto ? escapeHtml(pickedPhoto.name) : 'Tambah foto'}</span><input class="sr" type="file" accept="image/*" onchange="pickPhoto(this.files[0])" /></label>
       <button class="btn primary" type="button" onclick="addJournal()">Catat</button></div>
-      <ol class="timeline">${journey.map((j) => `<li><span class="meta">${escapeHtml(j.date)}</span><div class="grow">${escapeHtml(j.title)}${j.hasPhoto ? `<img class="shot" data-photo="${escapeHtml(j.id)}" alt="${escapeHtml(j.title)}" tabindex="0" onclick="viewPhoto(this)" onkeydown="if(event.key==='Enter')viewPhoto(this)" />` : ''}</div>
+      ${mosaic(journey.filter((j) => j.hasPhoto))}
+      <button class="btn full" type="button" onclick="switchView('album')">Buka album foto</button>
+      <ol class="timeline">${journey.filter((j) => !j.hasPhoto).map((j) => `<li><span class="meta">${escapeHtml(j.date)}</span><div class="grow">${escapeHtml(j.title)}</div>
         <button class="btn ghost danger" type="button" onclick="removeJournal('${escapeHtml(j.id)}')">Hapus</button></li>`).join('')}</ol>`)}`;
 };
