@@ -3,6 +3,7 @@ const GOOGLE_DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files';
 const GOOGLE_DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
 const GOOGLE_CALENDAR_EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
+const GOOGLE_META_STORAGE_KEY = 'lp_google_session_meta_v1';
 const TOKEN_SAFETY_MARGIN_MS = 5 * 60 * 1000;
 const SILENT_AUTH_TIMEOUT_MS = 7000;
 const INTERACTIVE_AUTH_TIMEOUT_MS = 30000;
@@ -11,7 +12,7 @@ let googleAccessToken = '';
 let googleTokenExpiresAt = 0;
 let silentAuthPromise = null;
 let interactiveAuthPromise = null;
-let visibilityBound = false;
+let lifecycleBound = false;
 
 function getGoogleClientId() {
   const overrideId = state?.settings?.googleClientId;
@@ -19,6 +20,25 @@ function getGoogleClientId() {
     return overrideId.trim();
   }
   return String(DEFAULT_GOOGLE_CLIENT_ID || '').trim();
+}
+
+function readGoogleSessionMeta() {
+  try {
+    const raw = localStorage.getItem(GOOGLE_META_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeGoogleSessionMeta(meta) {
+  try {
+    if (!meta) {
+      localStorage.removeItem(GOOGLE_META_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(GOOGLE_META_STORAGE_KEY, JSON.stringify(meta));
+  } catch {}
 }
 
 function isGoogleTokenValid() {
@@ -29,6 +49,19 @@ function setGoogleToken(token, expiresInSec = 3600) {
   googleAccessToken = String(token || '').trim();
   const ttlSec = Math.max(60, Number(expiresInSec) || 3600);
   googleTokenExpiresAt = googleAccessToken ? Date.now() + ttlSec * 1000 : 0;
+
+  const prevMeta = readGoogleSessionMeta() || {};
+  if (googleAccessToken) {
+    writeGoogleSessionMeta({
+      ...prevMeta,
+      accountKey: activeSession?.accountKey || prevMeta.accountKey || '',
+      email: state?.account?.email || prevMeta.email || '',
+      name: state?.account?.name || prevMeta.name || '',
+      picture: state?.account?.picture || prevMeta.picture || '',
+      lastTokenAt: Date.now()
+    });
+  }
+
   if (typeof renderSyncStatus === 'function') renderSyncStatus();
 }
 
@@ -40,7 +73,7 @@ function clearGoogleToken() {
 
 function setAuthStatusText(message) {
   const el = document.getElementById('auth-status');
-  if (el && message) el.textContent = message;
+  if (el) el.textContent = message || '';
 }
 
 function waitForGisSdk(timeoutMs = 5000) {
@@ -140,9 +173,13 @@ async function applyGoogleAccountSession(token, { restoreDrive = false } = {}) {
 
   const baseState = loadStateForAccount(accountKey);
   state = {
+    ...createDefaultState(),
     ...baseState,
+    pendingCalendarDeletes: Array.isArray(baseState.pendingCalendarDeletes)
+      ? baseState.pendingCalendarDeletes
+      : [],
     account: {
-      ...baseState.account,
+      ...(baseState.account || {}),
       sub: info.sub || baseState.account?.sub || '',
       name: info.name || info.email || baseState.account?.name || 'Akun Google',
       email: info.email || baseState.account?.email || '',
@@ -151,6 +188,14 @@ async function applyGoogleAccountSession(token, { restoreDrive = false } = {}) {
     }
   };
   saveState();
+
+  writeGoogleSessionMeta({
+    accountKey,
+    email: state.account.email,
+    name: state.account.name,
+    picture: state.account.picture,
+    lastTokenAt: Date.now()
+  });
 
   if (typeof syncGateVisibility === 'function') syncGateVisibility();
   if (typeof renderSidebarAccount === 'function') renderSidebarAccount();
@@ -166,6 +211,23 @@ async function applyGoogleAccountSession(token, { restoreDrive = false } = {}) {
   }
 
   return info;
+}
+
+function hydrateGoogleAccountFromCache() {
+  const meta = readGoogleSessionMeta();
+  if (activeSession?.mode !== 'google' && meta?.accountKey) {
+    activeSession = { mode: 'google', accountKey: meta.accountKey };
+    saveSession(activeSession);
+  }
+  if (activeSession?.mode === 'google' && meta) {
+    state.account = {
+      ...(state.account || {}),
+      name: state.account?.name || meta.name || meta.email || 'Akun Google',
+      email: state.account?.email || meta.email || '',
+      picture: state.account?.picture || meta.picture || '',
+      googleSignedIn: true
+    };
+  }
 }
 
 async function trySilentGoogleAuth() {
@@ -184,6 +246,7 @@ async function trySilentGoogleAuth() {
       await flushPendingCalendarSync();
       return true;
     } catch {
+      // Sesi akun tetap dipertahankan; hanya token aktif yang kosong sampai user klik Sync
       clearGoogleToken();
       return false;
     } finally {
@@ -244,8 +307,8 @@ async function ensureGoogleAccessToken({ interactive = false } = {}) {
 }
 
 function bindGoogleSessionLifecycle() {
-  if (visibilityBound) return;
-  visibilityBound = true;
+  if (lifecycleBound) return;
+  lifecycleBound = true;
 
   const checkRefresh = () => {
     if (activeSession?.mode === 'google' && navigator.onLine && !isGoogleTokenValid()) {
@@ -261,9 +324,7 @@ function bindGoogleSessionLifecycle() {
 
 async function googleFetchWithAuth(url, options = {}, { interactive = true, allowRetry = true } = {}) {
   const token = await ensureGoogleAccessToken({ interactive });
-  if (!token) {
-    throw new Error('auth_required');
-  }
+  if (!token) throw new Error('auth_required');
 
   const headers = new Headers(options.headers || {});
   headers.set('Authorization', `Bearer ${token}`);
@@ -320,9 +381,17 @@ async function loadStateFromGoogleDrive({ silent = false } = {}) {
     if (!remoteState || typeof remoteState !== 'object') return false;
 
     const preservedClientId = getGoogleClientId();
+    const mergedDeletes = Array.from(
+      new Set([
+        ...(state.pendingCalendarDeletes || []),
+        ...(remoteState.pendingCalendarDeletes || [])
+      ])
+    );
+
     state = {
       ...state,
       ...remoteState,
+      pendingCalendarDeletes: mergedDeletes,
       account: {
         ...state.account,
         ...(remoteState.account || {}),
@@ -404,48 +473,47 @@ async function saveToGoogleDrive({ silent = false } = {}) {
   }
 }
 
-function buildCalendarPayload(task) {
+function buildCalendarPayload(item) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
-  const startDate = task.date || new Date().toISOString().slice(0, 10);
+  const startDate = item.date || new Date().toISOString().slice(0, 10);
 
-  if (task.time) {
-    const startIso = `${startDate}T${task.time}:00`;
+  if (item.time) {
+    const startIso = `${startDate}T${item.time}:00`;
     const startMs = new Date(startIso).getTime();
     const endIso = Number.isNaN(startMs)
-      ? `${startDate}T${task.time}:00`
+      ? `${startDate}T${item.time}:00`
       : new Date(startMs + 60 * 60 * 1000).toISOString().slice(0, 19);
 
     return {
-      summary: task.title || 'Tugas Life Planner',
-      description: task.notes || 'Disinkronkan dari Life Planner PWA',
+      summary: item.title || 'Pengingat Life Planner',
+      description: item.notes || 'Disinkronkan dari Life Planner PWA',
       start: { dateTime: startIso, timeZone: tz },
       end: { dateTime: endIso, timeZone: tz }
     };
   }
 
   return {
-    summary: task.title || 'Tugas Life Planner',
-    description: task.notes || 'Disinkronkan dari Life Planner PWA',
+    summary: item.title || 'Pengingat Life Planner',
+    description: item.notes || 'Disinkronkan dari Life Planner PWA',
     start: { date: startDate },
     end: { date: startDate }
   };
 }
 
-async function syncTaskToCalendar(taskId, interactive = true) {
-  const task = (state.tasks || []).find((t) => t.id === taskId);
-  if (!task) return false;
+async function upsertCalendarEventForItem(item, interactive = true) {
+  if (!item) return false;
 
   if (!navigator.onLine) {
-    task.pendingCalendarSync = true;
+    item.pendingCalendarSync = true;
     saveState();
     if (interactive && typeof showToast === 'function') {
-      showToast('Offline: masuk antrean Calendar');
+      showToast('Offline: perubahan Calendar masuk antrean');
     }
     return false;
   }
 
   try {
-    const payload = buildCalendarPayload(task);
+    const payload = buildCalendarPayload(item);
     const sendEvent = (eventId) => {
       const url = eventId
         ? `${GOOGLE_CALENDAR_EVENTS_URL}/${encodeURIComponent(eventId)}`
@@ -461,26 +529,22 @@ async function syncTaskToCalendar(taskId, interactive = true) {
       );
     };
 
-    let res = await sendEvent(task.calendarEventId);
-    if (res.status === 404 && task.calendarEventId) {
-      task.calendarEventId = '';
+    let res = await sendEvent(item.calendarEventId);
+    if (res.status === 404 && item.calendarEventId) {
+      item.calendarEventId = '';
       res = await sendEvent('');
     }
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    const created = await res.json();
-    if (created.id) task.calendarEventId = created.id;
-    task.pendingCalendarSync = false;
+    const saved = await res.json();
+    if (saved.id) item.calendarEventId = saved.id;
+    item.pendingCalendarSync = false;
     saveState();
     if (typeof renderContent === 'function') renderContent();
-
-    if (interactive && typeof showToast === 'function') {
-      showToast('Tugas tersinkron ke Google Calendar');
-    }
     return true;
   } catch (err) {
-    task.pendingCalendarSync = true;
+    item.pendingCalendarSync = true;
     saveState();
     if (typeof renderContent === 'function') renderContent();
     if (interactive && typeof showToast === 'function') {
@@ -490,10 +554,63 @@ async function syncTaskToCalendar(taskId, interactive = true) {
   }
 }
 
+async function syncTaskToCalendar(taskId, interactive = true) {
+  const task = (state.tasks || []).find((t) => t.id === taskId);
+  if (!task) return false;
+  const ok = await upsertCalendarEventForItem(task, interactive);
+  if (ok && interactive && typeof showToast === 'function') {
+    showToast('Tugas tersinkron ke Google Calendar');
+  }
+  return ok;
+}
+
+async function deleteCalendarEventById(eventId, interactive = false) {
+  if (!eventId) return true;
+  if (!navigator.onLine) return false;
+
+  const res = await googleFetchWithAuth(
+    `${GOOGLE_CALENDAR_EVENTS_URL}/${encodeURIComponent(eventId)}`,
+    { method: 'DELETE' },
+    { interactive }
+  );
+
+  if (res.ok || res.status === 404 || res.status === 410) return true;
+  throw new Error(`HTTP ${res.status}`);
+}
+
+function queueCalendarDelete(eventId) {
+  if (!eventId) return;
+  state.pendingCalendarDeletes = Array.from(
+    new Set([...(state.pendingCalendarDeletes || []), eventId])
+  );
+  saveState();
+}
+
 async function flushPendingCalendarSync() {
   if (!isGoogleTokenValid() || !navigator.onLine) return;
+
+  const deletes = [...(state.pendingCalendarDeletes || [])];
+  for (const eventId of deletes) {
+    try {
+      const ok = await deleteCalendarEventById(eventId, false);
+      if (ok) {
+        state.pendingCalendarDeletes = (state.pendingCalendarDeletes || []).filter(
+          (id) => id !== eventId
+        );
+        saveState();
+      }
+    } catch {}
+  }
+
   const pendingTasks = (state.tasks || []).filter((t) => t.pendingCalendarSync);
   for (const task of pendingTasks) {
-    await syncTaskToCalendar(task.id, false);
+    await upsertCalendarEventForItem(task, false);
+  }
+
+  if (Array.isArray(state.reminders)) {
+    const pendingReminders = state.reminders.filter((r) => r.pendingCalendarSync);
+    for (const rem of pendingReminders) {
+      await upsertCalendarEventForItem(rem, false);
+    }
   }
 }
