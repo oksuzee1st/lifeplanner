@@ -2,7 +2,7 @@ const SESSION_KEY = 'lp_session_v1';
 const STORAGE_PREFIX = 'lp_state_v1_';
 const DRIVE_FILE_NAME = 'life-planner-backup.json';
 const SCOPES = 'openid profile email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
-const DEFAULT_GOOGLE_CLIENT_ID = '923716276410-brqnifoljtql740vd2d299vbbejqiqt2.apps.googleusercontent.com';
+const DEFAULT_GOOGLE_CLIENT_ID = '132248388096-9epm5pr9fils53dkj84dul7q9vrpf9kn.apps.googleusercontent.com';
 
 const firedReminderKeys = new Set();
 let googleAccessToken = '';
