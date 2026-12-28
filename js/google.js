@@ -84,6 +84,20 @@ function setAuthStatusText(message) {
   if (el) el.textContent = message || '';
 }
 
+function normalizeOauthError(err) {
+  const raw = String(err?.message || err || '').toLowerCase();
+  if (raw.includes('popup window closed') || raw.includes('popup_closed')) {
+    return 'popup_closed_before_finish';
+  }
+  if (raw.includes('popup window reference is null') || raw.includes('popup_blocked')) {
+    return 'popup_blocked_or_coop';
+  }
+  if (raw.includes('oauth_timeout')) {
+    return 'oauth_timeout';
+  }
+  return raw || 'oauth_error';
+}
+
 function waitForGisSdk(timeoutMs = 5000) {
   return new Promise((resolve) => {
     if (window.google?.accounts?.oauth2?.initTokenClient) {
@@ -253,6 +267,7 @@ async function trySilentGoogleAuth() {
       flushPendingCalendarSync().catch(() => {});
       return true;
     } catch {
+      // Pertahankan sesi akun; token baru diminta saat interaksi sync/login
       clearGoogleToken();
       return false;
     } finally {
@@ -290,9 +305,15 @@ async function loginGoogle(afterLoginCallback, { forceConsent = false } = {}) {
       }
       return true;
     } catch (err) {
-      const msg = err.message === 'oauth_timeout'
-        ? 'Login Google timeout (cek popup blocker / cookie)'
-        : `Login Google gagal: ${err.message}`;
+      const code = normalizeOauthError(err);
+      const msg =
+        code === 'popup_closed_before_finish'
+          ? 'Popup Google ditutup sebelum login selesai'
+          : code === 'popup_blocked_or_coop'
+            ? 'Popup diblokir atau terhalang COOP (izinkan popup untuk situs ini)'
+            : code === 'oauth_timeout'
+              ? 'Login Google timeout (cek popup blocker / cookie)'
+              : `Login Google gagal: ${err.message}`;
       setAuthStatusText(msg);
       if (typeof showToast === 'function') showToast(msg);
       return false;
