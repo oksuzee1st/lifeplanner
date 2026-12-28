@@ -5,22 +5,27 @@ const SCOPES = 'openid profile email https://www.googleapis.com/auth/drive.file 
 const DEFAULT_GOOGLE_CLIENT_ID = '132248388096-9epm5pr9fils53dkj84dul7q9vrpf9kn.apps.googleusercontent.com';
 
 const firedReminderKeys = new Set();
-let googleAccessToken = '';
-let tokenClient = null;
 let currentView = 'home';
 let showFullClientId = false;
 
 function loadSession() {
   try {
     const raw = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
-    return { mode: raw.mode || 'none', accountKey: raw.accountKey || 'guest' };
+    return {
+      mode: raw.mode || '',
+      accountKey: raw.accountKey || 'guest'
+    };
   } catch {
-    return { mode: 'none', accountKey: 'guest' };
+    return { mode: '', accountKey: 'guest' };
   }
 }
 
 function saveSession(session) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  const clean = {
+    mode: session?.mode || '',
+    accountKey: session?.accountKey || 'guest'
+  };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(clean));
 }
 
 function makeEmptyState(account = {}) {
@@ -40,9 +45,15 @@ function makeEmptyState(account = {}) {
       lastSync: ''
     },
     tasks: [],
+    reminders: [],
     habits: [],
-    notes: []
+    notes: [],
+    pendingCalendarDeletes: []
   };
+}
+
+function createDefaultState(account = {}) {
+  return makeEmptyState(account);
 }
 
 function loadStateForAccount(accountKey) {
@@ -54,8 +65,22 @@ function loadStateForAccount(accountKey) {
       ...base,
       ...raw,
       account: { ...base.account, ...(raw.account || {}) },
-      settings: { ...base.settings, ...(raw.settings || {}), googleClientId: raw.settings?.googleClientId || DEFAULT_GOOGLE_CLIENT_ID },
-      tasks: (raw.tasks || []).map((t) => ({ calendarEventId: '', pendingCalendarSync: false, ...t }))
+      settings: {
+        ...base.settings,
+        ...(raw.settings || {}),
+        googleClientId: raw.settings?.googleClientId || DEFAULT_GOOGLE_CLIENT_ID
+      },
+      tasks: (raw.tasks || []).map((t) => ({
+        calendarEventId: '',
+        pendingCalendarSync: false,
+        ...t
+      })),
+      reminders: Array.isArray(raw.reminders) ? raw.reminders : [],
+      habits: Array.isArray(raw.habits) ? raw.habits : [],
+      notes: Array.isArray(raw.notes) ? raw.notes : [],
+      pendingCalendarDeletes: Array.isArray(raw.pendingCalendarDeletes)
+        ? raw.pendingCalendarDeletes
+        : []
     };
   } catch {
     return makeEmptyState();
@@ -67,8 +92,8 @@ let state = loadStateForAccount(activeSession.accountKey);
 
 function saveState() {
   localStorage.setItem(`${STORAGE_PREFIX}${activeSession.accountKey || 'guest'}`, JSON.stringify(state));
-  renderSidebarAccount();
-  renderSyncStatus();
+  if (typeof renderSidebarAccount === 'function') renderSidebarAccount();
+  if (typeof renderSyncStatus === 'function') renderSyncStatus();
 }
 
 function escapeHtml(str) {
