@@ -27,7 +27,7 @@
   "shortcuts": [
     {
       "name": "Tambah tugas",
-      "url": "./?view=tasks",
+      "url": "./?checkpoint=tasks",
       "icons": [
         {
           "src": "./icons/icon-192.png",
@@ -38,7 +38,7 @@
     },
     {
       "name": "Kalender",
-      "url": "./?view=calendar",
+      "url": "./?checkpoint=calendar",
       "icons": [
         {
           "src": "./icons/icon-192.png",
@@ -49,7 +49,7 @@
     },
     {
       "name": "Target",
-      "url": "./?view=goals",
+      "url": "./?checkpoint=goals",
       "icons": [
         {
           "src": "./icons/icon-192.png",
