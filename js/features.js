@@ -37,9 +37,13 @@ let focus = (() => {
 
 function applyTheme() {
   document.documentElement.classList.toggle('dark', localStorage.getItem(THEME_KEY) !== 'light');
+  applyLook();
 }
 
 function toggleTheme() {
+  const look = readLook();
+  delete look.page; // tombol Tema mengambil alih warna latar kustom
+  localStorage.setItem(UI_KEY, JSON.stringify(look));
   localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('dark') ? 'light' : 'dark');
   applyTheme();
 }

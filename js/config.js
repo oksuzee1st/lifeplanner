@@ -49,6 +49,8 @@ function makeEmptyState(account = {}) {
     reminders: [],
     habits: [],
     notes: [],
+    goals: [],
+    journal: [],
     pendingCalendarDeletes: [],
     deletedIds: {}
   };
@@ -90,7 +92,7 @@ function loadStateForAccount(accountKey) {
   }
 }
 
-const COLLECTIONS = ['tasks', 'reminders', 'habits', 'notes'];
+const COLLECTIONS = ['tasks', 'reminders', 'habits', 'notes', 'goals', 'journal'];
 
 function localDate(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
