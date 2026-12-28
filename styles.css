@@ -286,3 +286,7 @@ html.has-session #login-screen { display:none }
 @media (min-width:600px) {
   .auth-screen.wl { width:480px; margin-inline:auto; box-shadow:0 0 0 100vmax #0b1f27; clip-path:inset(0 -100vmax); }
 }
+
+/* Menu "Lainnya": tetap bisa digeser, tanpa batang scroll */
+#sidebar { scrollbar-width:none; }
+#sidebar::-webkit-scrollbar { display:none; }
