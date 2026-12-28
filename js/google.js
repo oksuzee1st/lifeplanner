@@ -1,18 +1,19 @@
-const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
-const GOOGLE_DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files';
-const GOOGLE_DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
-const GOOGLE_CALENDAR_EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+var GOOGLE_USERINFO_URL = globalThis.GOOGLE_USERINFO_URL || 'https://www.googleapis.com/oauth2/v3/userinfo';
+var GOOGLE_DRIVE_FILES_URL = globalThis.GOOGLE_DRIVE_FILES_URL || 'https://www.googleapis.com/drive/v3/files';
+var GOOGLE_DRIVE_UPLOAD_URL = globalThis.GOOGLE_DRIVE_UPLOAD_URL || 'https://www.googleapis.com/upload/drive/v3/files';
+var GOOGLE_CALENDAR_EVENTS_URL = globalThis.GOOGLE_CALENDAR_EVENTS_URL || 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
-const GOOGLE_META_STORAGE_KEY = 'lp_google_session_meta_v1';
-const TOKEN_SAFETY_MARGIN_MS = 5 * 60 * 1000;
-const SILENT_AUTH_TIMEOUT_MS = 7000;
-const INTERACTIVE_AUTH_TIMEOUT_MS = 30000;
+var GOOGLE_META_STORAGE_KEY = globalThis.GOOGLE_META_STORAGE_KEY || 'lp_google_session_meta_v1';
+var TOKEN_SAFETY_MARGIN_MS = globalThis.TOKEN_SAFETY_MARGIN_MS || 5 * 60 * 1000;
+var SILENT_AUTH_TIMEOUT_MS = globalThis.SILENT_AUTH_TIMEOUT_MS || 7000;
+var INTERACTIVE_AUTH_TIMEOUT_MS = globalThis.INTERACTIVE_AUTH_TIMEOUT_MS || 30000;
 
-let googleAccessToken = '';
-let googleTokenExpiresAt = 0;
-let silentAuthPromise = null;
-let interactiveAuthPromise = null;
-let lifecycleBound = false;
+globalThis.googleAccessToken = globalThis.googleAccessToken || '';
+var googleAccessToken = globalThis.googleAccessToken;
+var googleTokenExpiresAt = globalThis.googleTokenExpiresAt || 0;
+var silentAuthPromise = globalThis.silentAuthPromise || null;
+var interactiveAuthPromise = globalThis.interactiveAuthPromise || null;
+var lifecycleBound = globalThis.lifecycleBound || false;
 
 function getGoogleClientId() {
   const overrideId = state?.settings?.googleClientId;
@@ -42,16 +43,21 @@ function writeGoogleSessionMeta(meta) {
 }
 
 function isGoogleTokenValid() {
-  return Boolean(googleAccessToken) && Date.now() < googleTokenExpiresAt - TOKEN_SAFETY_MARGIN_MS;
+  const token = googleAccessToken || globalThis.googleAccessToken || '';
+  return Boolean(token) && Date.now() < googleTokenExpiresAt - TOKEN_SAFETY_MARGIN_MS;
 }
 
 function setGoogleToken(token, expiresInSec = 3600) {
-  googleAccessToken = String(token || '').trim();
+  const clean = String(token || '').trim();
+  googleAccessToken = clean;
+  globalThis.googleAccessToken = clean;
+
   const ttlSec = Math.max(60, Number(expiresInSec) || 3600);
-  googleTokenExpiresAt = googleAccessToken ? Date.now() + ttlSec * 1000 : 0;
+  googleTokenExpiresAt = clean ? Date.now() + ttlSec * 1000 : 0;
+  globalThis.googleTokenExpiresAt = googleTokenExpiresAt;
 
   const prevMeta = readGoogleSessionMeta() || {};
-  if (googleAccessToken) {
+  if (clean) {
     writeGoogleSessionMeta({
       ...prevMeta,
       accountKey: activeSession?.accountKey || prevMeta.accountKey || '',
@@ -67,7 +73,9 @@ function setGoogleToken(token, expiresInSec = 3600) {
 
 function clearGoogleToken() {
   googleAccessToken = '';
+  globalThis.googleAccessToken = '';
   googleTokenExpiresAt = 0;
+  globalThis.googleTokenExpiresAt = 0;
   if (typeof renderSyncStatus === 'function') renderSyncStatus();
 }
 
@@ -246,14 +254,15 @@ async function trySilentGoogleAuth() {
       await flushPendingCalendarSync();
       return true;
     } catch {
-      // Sesi akun tetap dipertahankan; hanya token aktif yang kosong sampai user klik Sync
       clearGoogleToken();
       return false;
     } finally {
       silentAuthPromise = null;
+      globalThis.silentAuthPromise = null;
     }
   })();
 
+  globalThis.silentAuthPromise = silentAuthPromise;
   return silentAuthPromise;
 }
 
@@ -288,27 +297,30 @@ async function loginGoogle(afterLoginCallback, { forceConsent = false } = {}) {
       return false;
     } finally {
       interactiveAuthPromise = null;
+      globalThis.interactiveAuthPromise = null;
     }
   })();
 
+  globalThis.interactiveAuthPromise = interactiveAuthPromise;
   return interactiveAuthPromise;
 }
 
 async function ensureGoogleAccessToken({ interactive = false } = {}) {
-  if (isGoogleTokenValid()) return googleAccessToken;
+  if (isGoogleTokenValid()) return googleAccessToken || globalThis.googleAccessToken;
 
   const refreshed = await trySilentGoogleAuth();
-  if (refreshed && isGoogleTokenValid()) return googleAccessToken;
+  if (refreshed && isGoogleTokenValid()) return googleAccessToken || globalThis.googleAccessToken;
 
   if (!interactive) return '';
 
   const ok = await loginGoogle(null, { forceConsent: false });
-  return ok && isGoogleTokenValid() ? googleAccessToken : '';
+  return ok && isGoogleTokenValid() ? (googleAccessToken || globalThis.googleAccessToken) : '';
 }
 
 function bindGoogleSessionLifecycle() {
   if (lifecycleBound) return;
   lifecycleBound = true;
+  globalThis.lifecycleBound = true;
 
   const checkRefresh = () => {
     if (activeSession?.mode === 'google' && navigator.onLine && !isGoogleTokenValid()) {
@@ -475,13 +487,14 @@ async function saveToGoogleDrive({ silent = false } = {}) {
 
 function buildCalendarPayload(item) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
-  const startDate = item.date || new Date().toISOString().slice(0, 10);
+  const startDate = item.date || item.dueDate || new Date().toISOString().slice(0, 10);
+  const startTime = item.time || item.dueTime || '';
 
-  if (item.time) {
-    const startIso = `${startDate}T${item.time}:00`;
+  if (startTime) {
+    const startIso = `${startDate}T${startTime}:00`;
     const startMs = new Date(startIso).getTime();
     const endIso = Number.isNaN(startMs)
-      ? `${startDate}T${item.time}:00`
+      ? `${startDate}T${startTime}:00`
       : new Date(startMs + 60 * 60 * 1000).toISOString().slice(0, 19);
 
     return {
