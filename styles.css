@@ -214,3 +214,12 @@ body:not(.has-bg) { background:radial-gradient(60vmax 50vmax at 8% 0%, color-mix
 #reconnect span { flex:1; }
 #reconnect.hidden, body:not(.signed-in) #reconnect { display:none; }
 body:has(#reconnect:not(.hidden)) .content { padding-bottom:calc(180px + env(safe-area-inset-bottom)); }
+
+.money { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.money > div { display:flex; flex-direction:column; gap:4px; padding:16px; border-radius:24px; background:#9fdcff; color:#17131f; min-width:0; }
+.money > div:last-child { background:#ffd07a; }
+.money > .wide { grid-column:1/-1; background:#c9c2ff; }
+.money span { font-size:12px; }
+.money b { font-size:clamp(16px,5vw,28px); overflow-wrap:anywhere; }
+.plus { color:var(--accent); }
+select { width:100%; min-width:0; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:16px; min-height:44px; padding:8px 11px; }
