@@ -20,19 +20,52 @@ function migrateLook() {
   COLOR_KEYS.forEach((k) => delete local[k]);
   localStorage.setItem(UI_KEY, JSON.stringify(local));
 }
-const isLight = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return r * 0.299 + g * 0.587 + b * 0.114 > 150;
+// Warna teks dipilih dari kontras (WCAG): hitam di warna terang, putih di warna gelap.
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const luminance = (hex) => {
+  const [r, g, b] = rgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+const isLight = (hex) => luminance(hex) > 0.179;
+const ink = (hex) => (isLight(hex) ? '#000000' : '#ffffff');
+const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+
+function syncColors(look) {
+  const root = document.documentElement;
+  const names = ['--text', '--muted', '--surface', '--sunken', '--line'];
+  const p = look.page;
+  const values = p ? [ink(p), mix(ink(p), p, 0.2), mix(p, ink(p), 0.06), mix(p, ink(p), 0.11), mix(p, ink(p), 0.18)] : [];
+  names.forEach((n, i) => (p ? root.style.setProperty(n, values[i]) : root.style.removeProperty(n)));
+
+  root.style.removeProperty('--accent');
+  const css = getComputedStyle(root);
+  const accent = look.accent || css.getPropertyValue('--accent').trim();
+  const bg = p || (root.classList.contains('dark') ? '#101113' : '#f5f4f8');
+  if (look.accent) root.style.setProperty('--accent', accent);
+  root.style.setProperty('--on-accent', ink(accent));
+  let readable = accent; // aksen yang dipakai sebagai warna teks
+  for (let t = 0.15; contrast(readable, bg) < 4.5 && t <= 1; t += 0.15) readable = mix(accent, ink(bg), t);
+  root.style.setProperty('--accent-text', readable);
+  root.style.setProperty('--soft', `${accent}33`);
+  [accent, mix(accent, '#ffffff', 0.45), mix(accent, '#ffffff', 0.72)].forEach((tone, i) => {
+    root.style.setProperty(`--tone${i + 1}`, tone);
+    root.style.setProperty(`--ink${i + 1}`, ink(tone));
+  });
+}
 
 function applyLook() {
   const look = readLook();
   const root = document.documentElement;
   const set = (name, value) => value ? root.style.setProperty(name, value) : root.style.removeProperty(name);
   if (look.page) root.classList.toggle('dark', !isLight(look.page)); // teks mengikuti terang/gelap latar
-  set('--accent', look.accent);
-  set('--on-accent', look.accent && (isLight(look.accent) ? '#101113' : '#fff'));
+  const luma = localStorage.getItem('lp_bg_luma');
+  if (!look.page && luma && localStorage.getItem(BG_KEY)) root.classList.toggle('dark', Number(luma) < 0.45);
   set('--bg', look.page);
+  syncColors(look);
   set('--sidebar-w', look.sidebarW && `${look.sidebarW}px`);
   set('--page-w', look.pageW && `${look.pageW}px`);
   set('--font', look.font && `${look.font}px`);
@@ -40,8 +73,8 @@ function applyLook() {
   const light = look.side && isLight(look.side);
   Object.entries({
     '--side-bg': look.side,
-    '--text': look.side && (light ? '#17191c' : '#f2f3f4'),
-    '--muted': look.side && (light ? '#4b515a' : '#b4bac2'),
+    '--text': look.side && ink(look.side),
+    '--muted': look.side && mix(ink(look.side), look.side, 0.2),
     '--sunken': look.side && (light ? '#00000014' : '#ffffff1a'),
     '--surface': look.side && (light ? '#ffffffb3' : '#ffffff0f'),
     '--line': look.side && (light ? '#00000022' : '#ffffff22')
@@ -88,6 +121,10 @@ async function setBackground(file) {
     canvas.height = Math.round(img.height * scale);
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
     localStorage.setItem(BG_KEY, canvas.toDataURL('image/jpeg', 0.75));
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.drawImage(img, 0, 0, 1, 1); // rata-rata kecerahan gambar
+    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+    localStorage.setItem('lp_bg_luma', String((r * 0.299 + g * 0.587 + b * 0.114) / 255));
     applyLook();
     showToast('Background dipasang');
   } catch {

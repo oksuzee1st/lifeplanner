@@ -39,6 +39,20 @@ function afterRender() {
   migrateLook();
   applyTheme();
   updateReconnect();
+  animateView();
+}
+
+// Animasi masuk hanya saat pindah halaman, bukan setiap render ulang.
+let shownView = '';
+function animateView() {
+  if (shownView === currentView) return;
+  shownView = currentView;
+  const box = document.getElementById('content');
+  box.classList.remove('enter');
+  void box.offsetWidth;
+  box.classList.add('enter');
+  setTimeout(() => box.classList.remove('enter'), 900);
+  window.scrollTo(0, 0);
 }
 
 async function syncNow() {

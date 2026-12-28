@@ -223,3 +223,44 @@ body:has(#reconnect:not(.hidden)) .content { padding-bottom:calc(180px + env(saf
 .money b { font-size:clamp(16px,5vw,28px); overflow-wrap:anywhere; }
 .plus { color:var(--accent); }
 select { width:100%; min-width:0; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:16px; min-height:44px; padding:8px 11px; }
+
+/* Semua warna mengikuti tema; teks di atas warna memakai tinta yang kontras. */
+.btn.primary, .days button.selected, .brand-badge { color:var(--on-accent); }
+a, .link-btn, .nav-btn.active .ic, .plus { color:var(--accent-text, var(--accent)); }
+.btn, .icon-btn, .nav-btn, .tab, input, select, textarea { color:var(--text); }
+.btn.primary { color:var(--on-accent); }
+.btn.ghost { color:var(--muted); }
+.tabbar .tab { color:var(--muted); }
+.tabbar .tab.active { color:var(--text); }
+.money > .wide, .slot .row { background:var(--tone1); color:var(--ink1); --text:var(--ink1); --muted:var(--ink1); }
+.money > div:not(.wide), .slot:nth-child(3n+2) .row { background:var(--tone2); color:var(--ink2); --text:var(--ink2); --muted:var(--ink2); }
+.money > div:last-child, .slot:nth-child(3n) .row { background:var(--tone3); color:var(--ink3); --text:var(--ink3); --muted:var(--ink3); }
+.slot .btn, .slot .tag { color:inherit; background:transparent; border-color:currentColor; }
+.slot .late { color:inherit; }
+@media (max-width:820px) {
+  .columns > .panel:first-child { background:var(--tone1); color:var(--ink1); --text:var(--ink1); --muted:var(--ink1); --line:color-mix(in srgb, var(--ink1) 25%, transparent); }
+  .columns > .panel:first-child .late { color:inherit; }
+}
+
+/* Gerak bergaya iOS: pegas halus dan tombol mengecil saat ditekan. */
+:root { --spring:cubic-bezier(.32,.72,0,1); --pop:cubic-bezier(.34,1.45,.5,1); }
+.btn, .tab, .nav-btn, .days button, .segmented button { transition:transform .35s var(--pop), background-color .25s, color .25s; -webkit-tap-highlight-color:transparent; }
+.btn:active, .tab:active, .nav-btn:active, .days button:active, .segmented button:active { transform:scale(.93); transition-duration:.08s; }
+.content.enter > * { animation:rise .55s var(--spring) backwards; }
+.content.enter > :nth-child(2) { animation-delay:.04s; }
+.content.enter > :nth-child(3) { animation-delay:.08s; }
+.content.enter > :nth-child(n+4) { animation-delay:.12s; }
+.app-shell .sidebar { transition:opacity .25s, transform .5s var(--spring), visibility .25s; transform-origin:50% 100%; }
+.backdrop.open { animation:fade .3s; }
+.tabbar .tab.active .ic { animation:bounce .45s var(--pop); }
+dialog[open] { animation:sheet .45s var(--spring); }
+dialog[open]::backdrop { animation:fade .3s; }
+#toast { transform:translateY(16px) scale(.96); transition:opacity .25s, transform .45s var(--pop); }
+#toast.show { transform:none; }
+input[type=checkbox]:checked { animation:bounce .35s var(--pop); }
+@keyframes rise { from { opacity:0; transform:translateY(22px) scale(.98); } }
+@keyframes sheet { from { opacity:0; transform:translateY(60px) scale(.97); } }
+@keyframes fade { from { opacity:0; } }
+@keyframes bounce { 50% { transform:scale(1.22); } }
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+@media (max-width:820px) { .columns > .panel:first-child * { --muted:var(--ink1); --line:color-mix(in srgb, var(--ink1) 25%, transparent); } }
