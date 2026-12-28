@@ -279,3 +279,10 @@ html.has-session #login-screen { display:none }
 .wl-sheet a { color:#0d7a68; margin:0 8px }
 #lp-widget { position:fixed; inset:0; z-index:80; background:var(--bg); display:grid; place-content:center; text-align:center; padding:24px }
 #lp-widget b { font-size:56px }
+.auth-screen.wl { align-items:stretch; }
+.auth-screen.wl > * { width:100%; max-width:480px; margin-inline:auto; }
+.auth-screen.wl > .wl-sheet { max-width:480px; }
+.wl-hero h1 { text-wrap:balance; }
+@media (min-width:600px) {
+  .auth-screen.wl { width:480px; margin-inline:auto; box-shadow:0 0 0 100vmax #0b1f27; clip-path:inset(0 -100vmax); }
+}
