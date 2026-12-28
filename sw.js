@@ -1,5 +1,5 @@
 // sw.js
-const CACHE_NAME = 'life-planner-v6';
+const CACHE_NAME = 'life-planner-v7';
 const toUrl = (p) => new URL(p, self.registration.scope).toString();
 const SHELL = [
   toUrl('./'), toUrl('./index.html'), toUrl('./styles.css'), toUrl('./manifest.webmanifest'), toUrl('./privacy-policy.html'),
