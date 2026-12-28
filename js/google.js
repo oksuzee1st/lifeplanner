@@ -4,7 +4,7 @@ var GOOGLE_DRIVE_UPLOAD_URL = globalThis.GOOGLE_DRIVE_UPLOAD_URL || 'https://www
 var GOOGLE_CALENDAR_EVENTS_URL = globalThis.GOOGLE_CALENDAR_EVENTS_URL || 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
 const GOOGLE_META_STORAGE_KEY = 'lp_google_session_meta_v1';
-const TOKEN_STORAGE_KEY = 'lp_google_token_v1'; // sessionStorage: hilang saat tab ditutup
+const TOKEN_STORAGE_KEY = 'lp_google_token_v1'; // berlaku maks. ±1 jam, dihapus saat Sign Out
 const TOKEN_SAFETY_MARGIN_MS = 60 * 1000;
 const SILENT_AUTH_TIMEOUT_MS = 7000;
 const SILENT_COOLDOWN_MS = 10 * 60 * 1000;
@@ -52,7 +52,7 @@ function setGoogleToken(token, expiresInSec = 3600) {
   googleAccessToken = String(token || '').trim();
   googleTokenExpiresAt = googleAccessToken ? Date.now() + Math.max(60, Number(expiresInSec) || 3600) * 1000 : 0;
   try {
-    sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
+    localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
       t: googleAccessToken, exp: googleTokenExpiresAt, key: activeSession.accountKey
     }));
   } catch {}
@@ -61,7 +61,7 @@ function setGoogleToken(token, expiresInSec = 3600) {
 
 function restoreGoogleToken() {
   try {
-    const x = JSON.parse(sessionStorage.getItem(TOKEN_STORAGE_KEY) || 'null');
+    const x = JSON.parse(localStorage.getItem(TOKEN_STORAGE_KEY) || 'null');
     if (x && x.key === activeSession.accountKey && x.exp > Date.now()) {
       googleAccessToken = x.t;
       googleTokenExpiresAt = x.exp;
@@ -72,7 +72,7 @@ function restoreGoogleToken() {
 function clearGoogleToken() {
   googleAccessToken = '';
   googleTokenExpiresAt = 0;
-  try { sessionStorage.removeItem(TOKEN_STORAGE_KEY); } catch {}
+  try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch {}
   renderSyncStatus();
 }
 
@@ -245,26 +245,9 @@ function hydrateGoogleAccountFromCache() {
   }
 }
 
+// GIS selalu membuka popup, jadi tidak ada percobaan otomatis tanpa klik.
 async function trySilentGoogleAuth() {
-  if (!hasConsent() || activeSession?.mode !== 'google' || !navigator.onLine) return false;
-  if (isGoogleTokenValid()) return true;
-  if (silentAuthPromise) return silentAuthPromise;
-  if (interactiveAuthPromise) return false;
-  const meta = readGoogleSessionMeta() || {};
-  if (Date.now() - (meta.lastSilentAt || 0) < SILENT_COOLDOWN_MS) return false;
-  writeGoogleSessionMeta({ ...meta, lastSilentAt: Date.now() });
-
-  const epoch = authEpoch;
-  silentAuthPromise = requestOauthToken({ prompt: '', timeoutMs: SILENT_AUTH_TIMEOUT_MS })
-    .then((resp) => {
-      if (epoch !== authEpoch) return false;
-      setGoogleToken(resp.access_token, resp.expires_in);
-      flushPendingCalendarSync().catch(() => {});
-      return true;
-    })
-    .catch(() => false) // sesi akun tetap; status menjadi "Perlu Sync"
-    .finally(() => { silentAuthPromise = null; });
-  return silentAuthPromise;
+  return activeSession?.mode === 'google' && isGoogleTokenValid();
 }
 
 async function loginGoogle(afterLoginCallback, { forceConsent = false, renewOnly = false } = {}) {

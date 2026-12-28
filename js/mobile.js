@@ -38,6 +38,7 @@ function afterRender() {
   document.querySelector('.tab:not([data-tab])').classList.toggle('active', !inDock);
   migrateLook();
   applyTheme();
+  updateReconnect();
 }
 
 async function syncNow() {
@@ -61,3 +62,49 @@ function openMenu() {
   const open = sheet.classList.toggle('open');
   document.getElementById('backdrop').classList.toggle('open', open);
 }
+
+// ---- Sesi: tanpa popup otomatis, sambung ulang dengan satu ketukan ----
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
+
+async function installApp() {
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return showToast('Sudah terpasang');
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    return;
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  alert(ios ? 'Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".'
+    : 'Buka menu browser (⋮), lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".');
+}
+
+function updateReconnect() {
+  const bar = document.getElementById('reconnect');
+  if (bar) bar.classList.toggle('hidden', !(activeSession.mode === 'google' && !isGoogleTokenValid() && navigator.onLine));
+}
+
+async function reconnect() {
+  if (!await loginGoogle(null, { renewOnly: true })) return;
+  updateReconnect();
+  if (await saveToGoogleDrive({ silent: true })) await flushPendingCalendarSync();
+  showToast('Tersambung kembali');
+}
+
+setInterval(() => { updateReconnect(); renderSyncStatus(); }, 15000);
+window.addEventListener('online', updateReconnect);
+// Token diperbarui di tab lain.
+window.addEventListener('storage', (e) => {
+  if (e.key !== TOKEN_STORAGE_KEY) return;
+  if (e.newValue) restoreGoogleToken(); else { googleAccessToken = ''; googleTokenExpiresAt = 0; }
+  renderSyncStatus();
+  updateReconnect();
+});
+// Setelah boot: pintasan ikon (?view=...) dan minta penyimpanan permanen.
+window.addEventListener('load', () => {
+  navigator.storage?.persist?.().catch(() => {});
+  const view = new URLSearchParams(location.search).get('view');
+  if (activeSession.mode && VIEWS[view]) switchView(view);
+  updateReconnect();
+});
