@@ -117,7 +117,7 @@ body.has-bg::before { content:""; position:fixed; inset:0; z-index:-1; backgroun
 html:has(body.has-bg) { background:var(--bg); }
 body.has-bg { background:transparent; }
 .has-bg .panel, .has-bg .topbar { background:color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter:blur(10px); }
-input[type=color] { width:44px; height:32px; padding:0; border:1px solid var(--line); border-radius:7px; background:none; cursor:pointer; }
+input[type=color] { width:44px !important; flex:none; height:32px; padding:0; border:1px solid var(--line); border-radius:7px; background:none; cursor:pointer; }
 input[type=range] { width:min(220px, 40vw) !important; padding:0 !important; border:0 !important; accent-color:var(--accent); }
 progress { width:100%; height:6px; margin-top:6px; accent-color:var(--accent); }
 .timeline { list-style:none; margin:10px 0 0; padding:0; }
