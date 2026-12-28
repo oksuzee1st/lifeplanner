@@ -34,6 +34,8 @@ VIEWS.calendar = () => {
 
 function afterRender() {
   document.querySelectorAll('.tab[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === currentView));
+  const inDock = ['home', 'calendar', 'tasks', 'goals'].includes(currentView);
+  document.querySelector('.tab:not([data-tab])').classList.toggle('active', !inDock);
   migrateLook();
   applyTheme();
 }
@@ -48,5 +50,14 @@ function pullFromOtherDevices() {
   if (document.visibilityState !== 'visible' || activeSession.mode !== 'google' || !navigator.onLine || !isGoogleTokenValid()) return;
   driveQueue = driveQueue.then(pullDrive).catch(() => {});
 }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleSidebar(false); });
 setInterval(pullFromOtherDevices, 45000);
 window.addEventListener('focus', pullFromOtherDevices);
+
+// Tombol "Lainnya". Berdiri sendiri agar tetap jalan walau app.js lama masih ter-cache.
+function openMenu() {
+  const sheet = document.getElementById('sidebar');
+  sheet.classList.remove('collapsed');
+  const open = sheet.classList.toggle('open');
+  document.getElementById('backdrop').classList.toggle('open', open);
+}

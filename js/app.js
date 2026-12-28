@@ -1,13 +1,8 @@
+// Menu "Lainnya" berupa lembar kaca di atas dock (elemen #sidebar).
 function toggleSidebar(forceState) {
-  const sidebar = document.getElementById('sidebar');
-  const mobile = window.matchMedia('(max-width: 820px)').matches;
-  if (!mobile) {
-    // Desktop: tombol menciutkan; ☰ membuka kembali.
-    sidebar.classList.toggle('collapsed', typeof forceState === 'boolean' ? !forceState : !sidebar.classList.contains('collapsed'));
-    return;
-  }
-  const open = typeof forceState === 'boolean' ? forceState : !sidebar.classList.contains('open');
-  sidebar.classList.toggle('open', open);
+  const sheet = document.getElementById('sidebar');
+  const open = typeof forceState === 'boolean' ? forceState : !sheet.classList.contains('open');
+  sheet.classList.toggle('open', open);
   document.getElementById('backdrop').classList.toggle('open', open);
 }
 
@@ -17,7 +12,7 @@ function switchView(viewName) {
   state.activeView = viewName;
   saveState({ backup: false });
   renderContent();
-  if (window.matchMedia('(max-width: 820px)').matches) toggleSidebar(false);
+  toggleSidebar(false);
 }
 
 

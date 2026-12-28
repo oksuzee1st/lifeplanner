@@ -102,12 +102,11 @@ VIEWS.look = () => {
     `<input type="color" aria-label="${label}" value="${look[key] || fallback}" oninput="setLook('${key}', this.value)" onchange="renderContent()" />`);
   const range = (key, label, min, max, fallback, text) => row(label, text,
     `<input type="range" aria-label="${label}" min="${min}" max="${max}" value="${look[key] ?? fallback}" oninput="setLook('${key}', Number(this.value))" />`);
-  return `${panel('Warna', color('accent', 'Tombol dan aksen', '#43c7ab') + color('side', 'Background sidebar', '#101113') + color('page', 'Background halaman', '#101113'))}
+  return `${panel('Warna', color('accent', 'Tombol dan aksen', '#43c7ab') + color('side', 'Warna kaca menu', '#101113') + color('page', 'Background halaman', '#101113'))}
     ${panel('Gambar latar', row('Foto sendiri', 'Tersimpan di perangkat ini saja',
       `<div class="actions"><label class="btn">Pilih gambar<input class="sr" type="file" accept="image/*" onchange="setBackground(this.files[0])" /></label>
        <button class="btn" type="button" onclick="removeBackground()">Hapus</button></div>`) + range('dim', 'Peredupan gambar', 0, 90, 55, 'Agar teks tetap terbaca'))}
-    ${panel('Ukuran', range('sidebarW', 'Lebar sidebar', 200, 360, 248, 'Di HP sidebar tetap berupa laci')
-      + range('pageW', 'Lebar halaman', 720, 1700, 1100, 'Berpengaruh di layar lebar') + range('font', 'Ukuran teks', 13, 19, 14, 'Semua halaman'))}
+    ${panel('Ukuran', range('pageW', 'Lebar halaman', 720, 1700, 1100, 'Berpengaruh di layar lebar') + range('font', 'Ukuran teks', 13, 19, 14, 'Semua halaman'))}
     <button class="btn" type="button" onclick="resetLook()">Kembalikan ke bawaan</button>`;
 };
 
