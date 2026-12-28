@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-planner-v3';
+const CACHE_NAME = 'life-planner-v4';
 const BASE_URL = self.registration ? self.registration.scope : self.location.href;
 const toUrl = (path) => new URL(path, BASE_URL).toString();
 
