@@ -1,161 +1,499 @@
-async function fetchGoogleUserInfo(accessToken) {
-  const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-    headers: { Authorization: `Bearer ${accessToken}` }
+const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
+const GOOGLE_DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files';
+const GOOGLE_DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
+const GOOGLE_CALENDAR_EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+const TOKEN_SAFETY_MARGIN_MS = 5 * 60 * 1000;
+const SILENT_AUTH_TIMEOUT_MS = 7000;
+const INTERACTIVE_AUTH_TIMEOUT_MS = 30000;
+
+let googleAccessToken = '';
+let googleTokenExpiresAt = 0;
+let silentAuthPromise = null;
+let interactiveAuthPromise = null;
+let visibilityBound = false;
+
+function getGoogleClientId() {
+  const overrideId = state?.settings?.googleClientId;
+  if (typeof overrideId === 'string' && overrideId.trim()) {
+    return overrideId.trim();
+  }
+  return String(DEFAULT_GOOGLE_CLIENT_ID || '').trim();
+}
+
+function isGoogleTokenValid() {
+  return Boolean(googleAccessToken) && Date.now() < googleTokenExpiresAt - TOKEN_SAFETY_MARGIN_MS;
+}
+
+function setGoogleToken(token, expiresInSec = 3600) {
+  googleAccessToken = String(token || '').trim();
+  const ttlSec = Math.max(60, Number(expiresInSec) || 3600);
+  googleTokenExpiresAt = googleAccessToken ? Date.now() + ttlSec * 1000 : 0;
+  if (typeof renderSyncStatus === 'function') renderSyncStatus();
+}
+
+function clearGoogleToken() {
+  googleAccessToken = '';
+  googleTokenExpiresAt = 0;
+  if (typeof renderSyncStatus === 'function') renderSyncStatus();
+}
+
+function setAuthStatusText(message) {
+  const el = document.getElementById('auth-status');
+  if (el && message) el.textContent = message;
+}
+
+function waitForGisSdk(timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    if (window.google?.accounts?.oauth2?.initTokenClient) {
+      resolve(true);
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (window.google?.accounts?.oauth2?.initTokenClient) {
+        clearInterval(timer);
+        resolve(true);
+      } else if (Date.now() - start >= timeoutMs) {
+        clearInterval(timer);
+        resolve(false);
+      }
+    }, 200);
+  });
+}
+
+function requestOauthToken({ prompt = '', timeoutMs = 20000 } = {}) {
+  return new Promise(async (resolve, reject) => {
+    const ready = await waitForGisSdk(Math.min(timeoutMs, 5000));
+    if (!ready) {
+      reject(new Error('gis_sdk_not_ready'));
+      return;
+    }
+
+    const clientId = getGoogleClientId();
+    if (!clientId) {
+      reject(new Error('missing_client_id'));
+      return;
+    }
+
+    let settled = false;
+    const finishResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const finishReject = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err instanceof Error ? err : new Error(String(err || 'oauth_error')));
+    };
+
+    const timer = setTimeout(() => {
+      finishReject(new Error('oauth_timeout'));
+    }, timeoutMs);
+
+    try {
+      const client = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPES,
+        callback: (resp) => {
+          if (!resp || resp.error) {
+            finishReject(new Error(resp?.error || 'oauth_denied'));
+            return;
+          }
+          if (!resp.access_token) {
+            finishReject(new Error('empty_access_token'));
+            return;
+          }
+          finishResolve(resp);
+        },
+        error_callback: (err) => {
+          finishReject(new Error(err?.type || err?.message || 'oauth_popup_error'));
+        }
+      });
+
+      client.requestAccessToken({ prompt });
+    } catch (err) {
+      finishReject(err);
+    }
+  });
+}
+
+async function fetchGoogleUserInfo(token) {
+  const res = await fetch(GOOGLE_USERINFO_URL, {
+    headers: { Authorization: `Bearer ${token}` }
   });
   if (!res.ok) throw new Error(`Userinfo HTTP ${res.status}`);
   return res.json();
 }
 
-async function findDriveBackupFileId() {
-  const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=1`,
-    { headers: { Authorization: `Bearer ${googleAccessToken}` } }
-  );
-  if (!res.ok) throw new Error(`Drive HTTP ${res.status}`);
-  const data = await res.json();
-  return data.files?.[0]?.id || '';
-}
+async function applyGoogleAccountSession(token, { restoreDrive = false } = {}) {
+  const info = await fetchGoogleUserInfo(token);
+  const accountKey = String(info.email || info.sub || activeSession?.accountKey || 'google_user')
+    .trim()
+    .toLowerCase();
 
-async function loadStateFromGoogleDrive() {
-  if (!googleAccessToken) return false;
-  const fileId = state.settings.driveFileId || (await findDriveBackupFileId());
-  if (!fileId) return false;
+  activeSession = { mode: 'google', accountKey };
+  saveSession(activeSession);
 
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
-    headers: { Authorization: `Bearer ${googleAccessToken}` }
-  });
-  if (!res.ok) throw new Error(`Drive read HTTP ${res.status}`);
-  const remote = await res.json();
-  const base = makeEmptyState(state.account);
+  const baseState = loadStateForAccount(accountKey);
   state = {
-    ...base,
-    ...remote,
-    account: { ...base.account, ...(remote.account || {}), googleSignedIn: true },
-    settings: { ...base.settings, ...(remote.settings || {}), driveFileId: fileId, lastSync: new Date().toLocaleString('id-ID') }
+    ...baseState,
+    account: {
+      ...baseState.account,
+      sub: info.sub || baseState.account?.sub || '',
+      name: info.name || info.email || baseState.account?.name || 'Akun Google',
+      email: info.email || baseState.account?.email || '',
+      picture: info.picture || baseState.account?.picture || '',
+      googleSignedIn: true
+    }
   };
   saveState();
-  return true;
+
+  if (typeof syncGateVisibility === 'function') syncGateVisibility();
+  if (typeof renderSidebarAccount === 'function') renderSidebarAccount();
+  if (typeof renderSyncStatus === 'function') renderSyncStatus();
+  if (typeof renderContent === 'function') renderContent();
+
+  if (restoreDrive && navigator.onLine) {
+    const restored = await loadStateFromGoogleDrive({ silent: true });
+    if (!restored) {
+      await saveToGoogleDrive({ silent: true });
+    }
+    if (typeof renderContent === 'function') renderContent();
+  }
+
+  return info;
 }
 
-function loginGoogle(afterLoginCallback) {
-  const clientId = (state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
-  if (!window.google?.accounts?.oauth2) return showToast('SDK Google belum siap');
+async function trySilentGoogleAuth() {
+  if (activeSession?.mode !== 'google') return false;
+  if (!navigator.onLine) return false;
+  if (isGoogleTokenValid()) return true;
+  if (silentAuthPromise) return silentAuthPromise;
 
-  const statusEl = document.getElementById('auth-status');
-  if (statusEl) statusEl.textContent = 'Membuka jendela masuk Google...';
+  silentAuthPromise = (async () => {
+    try {
+      const resp = await requestOauthToken({
+        prompt: '',
+        timeoutMs: SILENT_AUTH_TIMEOUT_MS
+      });
+      setGoogleToken(resp.access_token, resp.expires_in);
+      await flushPendingCalendarSync();
+      return true;
+    } catch {
+      clearGoogleToken();
+      return false;
+    } finally {
+      silentAuthPromise = null;
+    }
+  })();
 
-  tokenClient = window.google.accounts.oauth2.initTokenClient({
-    client_id: clientId,
-    scope: SCOPES,
-    callback: async (resp) => {
-      if (resp.error) {
-        if (statusEl) statusEl.textContent = `Login gagal: ${resp.error}`;
-        return showToast(`Login gagal: ${resp.error}`);
+  return silentAuthPromise;
+}
+
+async function loginGoogle(afterLoginCallback, { forceConsent = false } = {}) {
+  if (interactiveAuthPromise) return interactiveAuthPromise;
+
+  interactiveAuthPromise = (async () => {
+    setAuthStatusText('Membuka jendela masuk Google...');
+    try {
+      const resp = await requestOauthToken({
+        prompt: forceConsent ? 'consent' : '',
+        timeoutMs: INTERACTIVE_AUTH_TIMEOUT_MS
+      });
+      setGoogleToken(resp.access_token, resp.expires_in);
+      const info = await applyGoogleAccountSession(googleAccessToken, { restoreDrive: true });
+      await flushPendingCalendarSync();
+
+      setAuthStatusText('');
+      if (typeof showToast === 'function') {
+        showToast(`Masuk sebagai ${info.email || info.name || 'Akun Google'}`);
       }
-      googleAccessToken = resp.access_token;
-      try {
-        const info = await fetchGoogleUserInfo(googleAccessToken);
-        const accountKey = (info.email || info.sub || 'google_user').toLowerCase();
-        activeSession = { mode: 'google', accountKey };
-        saveSession(activeSession);
+      if (typeof afterLoginCallback === 'function') {
+        await afterLoginCallback();
+      }
+      return true;
+    } catch (err) {
+      const msg = err.message === 'oauth_timeout'
+        ? 'Login Google timeout (cek popup blocker / cookie)'
+        : `Login Google gagal: ${err.message}`;
+      setAuthStatusText(msg);
+      if (typeof showToast === 'function') showToast(msg);
+      return false;
+    } finally {
+      interactiveAuthPromise = null;
+    }
+  })();
 
-        state = loadStateForAccount(accountKey);
-        state.account = {
-          ...state.account,
-          sub: info.sub || '',
-          name: info.name || info.email || 'Akun Google',
-          email: info.email || '',
-          picture: info.picture || '',
-          googleSignedIn: true
-        };
+  return interactiveAuthPromise;
+}
+
+async function ensureGoogleAccessToken({ interactive = false } = {}) {
+  if (isGoogleTokenValid()) return googleAccessToken;
+
+  const refreshed = await trySilentGoogleAuth();
+  if (refreshed && isGoogleTokenValid()) return googleAccessToken;
+
+  if (!interactive) return '';
+
+  const ok = await loginGoogle(null, { forceConsent: false });
+  return ok && isGoogleTokenValid() ? googleAccessToken : '';
+}
+
+function bindGoogleSessionLifecycle() {
+  if (visibilityBound) return;
+  visibilityBound = true;
+
+  const checkRefresh = () => {
+    if (activeSession?.mode === 'google' && navigator.onLine && !isGoogleTokenValid()) {
+      trySilentGoogleAuth();
+    }
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkRefresh();
+  });
+  window.addEventListener('online', checkRefresh);
+}
+
+async function googleFetchWithAuth(url, options = {}, { interactive = true, allowRetry = true } = {}) {
+  const token = await ensureGoogleAccessToken({ interactive });
+  if (!token) {
+    throw new Error('auth_required');
+  }
+
+  const headers = new Headers(options.headers || {});
+  headers.set('Authorization', `Bearer ${token}`);
+
+  let res = await fetch(url, { ...options, headers });
+
+  if (res.status === 401 && allowRetry) {
+    clearGoogleToken();
+    const freshToken = await ensureGoogleAccessToken({ interactive });
+    if (!freshToken) throw new Error('auth_expired');
+    const retryHeaders = new Headers(options.headers || {});
+    retryHeaders.set('Authorization', `Bearer ${freshToken}`);
+    res = await fetch(url, { ...options, headers: retryHeaders });
+  }
+
+  return res;
+}
+
+async function findDriveBackupFileId() {
+  const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+  const url = `${GOOGLE_DRIVE_FILES_URL}?spaces=drive&fields=files(id,name,modifiedTime)&q=${q}`;
+  const res = await googleFetchWithAuth(url, { method: 'GET' }, { interactive: false });
+  if (!res.ok) return '';
+  const data = await res.json();
+  return data?.files?.[0]?.id || '';
+}
+
+async function loadStateFromGoogleDrive({ silent = false } = {}) {
+  if (!navigator.onLine) return false;
+  try {
+    let fileId = state.settings?.driveFileId || '';
+    if (!fileId) {
+      fileId = await findDriveBackupFileId();
+      if (fileId) {
+        state.settings.driveFileId = fileId;
         saveState();
-        syncGateVisibility();
-        renderContent();
-
-        const restored = await loadStateFromGoogleDrive();
-        if (!restored) await saveToGoogleDrive();
-        renderContent();
-        await flushPendingCalendarSync();
-        showToast(`Masuk sebagai ${state.account.email || state.account.name}`);
-        if (typeof afterLoginCallback === 'function') afterLoginCallback();
-      } catch (e) {
-        showToast(`Gagal memuat akun: ${e.message}`);
       }
     }
-  });
-  tokenClient.requestAccessToken({ prompt: 'consent' });
+    if (!fileId) return false;
+
+    const res = await googleFetchWithAuth(
+      `${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(fileId)}?alt=media`,
+      { method: 'GET' },
+      { interactive: false }
+    );
+    if (res.status === 404) {
+      state.settings.driveFileId = '';
+      saveState();
+      return false;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const remoteState = await res.json();
+    if (!remoteState || typeof remoteState !== 'object') return false;
+
+    const preservedClientId = getGoogleClientId();
+    state = {
+      ...state,
+      ...remoteState,
+      account: {
+        ...state.account,
+        ...(remoteState.account || {}),
+        googleSignedIn: true
+      },
+      settings: {
+        ...state.settings,
+        ...(remoteState.settings || {}),
+        driveFileId: fileId,
+        googleClientId: preservedClientId
+      }
+    };
+    saveState();
+    if (!silent && typeof showToast === 'function') {
+      showToast('Data dipulihkan dari Google Drive');
+    }
+    return true;
+  } catch (err) {
+    if (!silent && typeof showToast === 'function') {
+      showToast(`Gagal memuat Drive: ${err.message}`);
+    }
+    return false;
+  }
 }
 
-async function saveToGoogleDrive() {
-  if (activeSession.mode !== 'google' || !googleAccessToken) return loginGoogle(() => saveToGoogleDrive());
-
-  const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
-  const form = new FormData();
-  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-  form.append('file', new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-
-  const method = state.settings.driveFileId ? 'PATCH' : 'POST';
-  const url = state.settings.driveFileId
-    ? `https://www.googleapis.com/upload/drive/v3/files/${state.settings.driveFileId}?uploadType=multipart`
-    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+async function saveToGoogleDrive({ silent = false } = {}) {
+  if (!navigator.onLine) {
+    if (!silent && typeof showToast === 'function') showToast('Offline: backup dijadwalkan');
+    return false;
+  }
 
   try {
-    const res = await fetch(url, { method, headers: { Authorization: `Bearer ${googleAccessToken}` }, body: form });
+    const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+    const buildForm = () => {
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+      form.append('file', new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      return form;
+    };
+
+    const upload = (fileId) => {
+      const isUpdate = Boolean(fileId);
+      const url = isUpdate
+        ? `${GOOGLE_DRIVE_UPLOAD_URL}/${encodeURIComponent(fileId)}?uploadType=multipart`
+        : `${GOOGLE_DRIVE_UPLOAD_URL}?uploadType=multipart`;
+      return googleFetchWithAuth(
+        url,
+        { method: isUpdate ? 'PATCH' : 'POST', body: buildForm() },
+        { interactive: !silent }
+      );
+    };
+
+    let fileId = state.settings?.driveFileId || '';
+    let res = await upload(fileId);
+
+    if (res.status === 404 && fileId) {
+      fileId = '';
+      state.settings.driveFileId = '';
+      res = await upload('');
+    }
+
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
     const data = await res.json();
     if (data.id) state.settings.driveFileId = data.id;
     state.settings.lastSync = new Date().toLocaleString('id-ID');
     saveState();
-    showToast('Backup tersimpan ke Google Drive');
-  } catch (e) {
-    showToast(`Gagal simpan Drive: ${e.message}`);
+    if (typeof renderSyncStatus === 'function') renderSyncStatus();
+
+    if (!silent && typeof showToast === 'function') {
+      showToast('Backup tersimpan ke Google Drive');
+    }
+    return true;
+  } catch (err) {
+    if (!silent && typeof showToast === 'function') {
+      showToast(`Gagal simpan Drive: ${err.message}`);
+    }
+    return false;
   }
 }
 
-async function syncTaskToCalendar(taskId, interactiveLogin = false) {
-  const task = state.tasks.find((t) => t.id === taskId);
-  if (!task || !task.dueDate) return showToast('Pilih tanggal dulu');
-  if (!googleAccessToken) {
-    task.pendingCalendarSync = true;
-    saveState();
-    return interactiveLogin ? loginGoogle(() => flushPendingCalendarSync()) : showToast('Antre sync Calendar');
+function buildCalendarPayload(task) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
+  const startDate = task.date || new Date().toISOString().slice(0, 10);
+
+  if (task.time) {
+    const startIso = `${startDate}T${task.time}:00`;
+    const startMs = new Date(startIso).getTime();
+    const endIso = Number.isNaN(startMs)
+      ? `${startDate}T${task.time}:00`
+      : new Date(startMs + 60 * 60 * 1000).toISOString().slice(0, 19);
+
+    return {
+      summary: task.title || 'Tugas Life Planner',
+      description: task.notes || 'Disinkronkan dari Life Planner PWA',
+      start: { dateTime: startIso, timeZone: tz },
+      end: { dateTime: endIso, timeZone: tz }
+    };
   }
 
-  const startLocal = new Date(`${task.dueDate}T${task.dueTime || '09:00'}:00`);
-  if (Number.isNaN(startLocal.getTime())) return;
-  const endLocal = new Date(startLocal.getTime() + 30 * 60 * 1000);
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
-  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`;
+  return {
+    summary: task.title || 'Tugas Life Planner',
+    description: task.notes || 'Disinkronkan dari Life Planner PWA',
+    start: { date: startDate },
+    end: { date: startDate }
+  };
+}
 
-  const method = task.calendarEventId ? 'PATCH' : 'POST';
-  const url = task.calendarEventId
-    ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(task.calendarEventId)}`
-    : 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+async function syncTaskToCalendar(taskId, interactive = true) {
+  const task = (state.tasks || []).find((t) => t.id === taskId);
+  if (!task) return false;
 
-  try {
-    const res = await fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${googleAccessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ summary: task.title, start: { dateTime: iso(startLocal), timeZone }, end: { dateTime: iso(endLocal), timeZone } })
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    task.calendarEventId = data.id || task.calendarEventId || '';
-    task.pendingCalendarSync = false;
-    saveState();
-    if (currentView === 'tasks') renderContent();
-    showToast('Masuk ke Google Calendar');
-  } catch (e) {
+  if (!navigator.onLine) {
     task.pendingCalendarSync = true;
     saveState();
-    showToast(`Gagal sync Calendar: ${e.message}`);
+    if (interactive && typeof showToast === 'function') {
+      showToast('Offline: masuk antrean Calendar');
+    }
+    return false;
+  }
+
+  try {
+    const payload = buildCalendarPayload(task);
+    const sendEvent = (eventId) => {
+      const url = eventId
+        ? `${GOOGLE_CALENDAR_EVENTS_URL}/${encodeURIComponent(eventId)}`
+        : GOOGLE_CALENDAR_EVENTS_URL;
+      return googleFetchWithAuth(
+        url,
+        {
+          method: eventId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        },
+        { interactive }
+      );
+    };
+
+    let res = await sendEvent(task.calendarEventId);
+    if (res.status === 404 && task.calendarEventId) {
+      task.calendarEventId = '';
+      res = await sendEvent('');
+    }
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const created = await res.json();
+    if (created.id) task.calendarEventId = created.id;
+    task.pendingCalendarSync = false;
+    saveState();
+    if (typeof renderContent === 'function') renderContent();
+
+    if (interactive && typeof showToast === 'function') {
+      showToast('Tugas tersinkron ke Google Calendar');
+    }
+    return true;
+  } catch (err) {
+    task.pendingCalendarSync = true;
+    saveState();
+    if (typeof renderContent === 'function') renderContent();
+    if (interactive && typeof showToast === 'function') {
+      showToast(`Sync Calendar antre: ${err.message}`);
+    }
+    return false;
   }
 }
 
 async function flushPendingCalendarSync() {
-  if (!googleAccessToken) return;
-  for (const t of state.tasks.filter((x) => x.pendingCalendarSync && x.dueDate)) {
-    await syncTaskToCalendar(t.id, false);
+  if (!isGoogleTokenValid() || !navigator.onLine) return;
+  const pendingTasks = (state.tasks || []).filter((t) => t.pendingCalendarSync);
+  for (const task of pendingTasks) {
+    await syncTaskToCalendar(task.id, false);
   }
 }
