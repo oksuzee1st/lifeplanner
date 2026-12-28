@@ -54,7 +54,7 @@
           <span class="brand-title">Life Planner</span>
         </div>
         <button class="icon-btn" type="button" onclick="toggleTheme()" title="Ganti Tema">Tema</button>
-        <button class="icon-btn" type="button" onclick="toggleSidebar(false)" title="Sembunyikan Sidebar">«</button>
+        <button class="icon-btn" type="button" onclick="toggleSidebar(false)" title="Sembunyikan Sidebar" aria-label="Tutup menu">✕</button>
       </div>
 
       <div class="card account-card">
@@ -92,7 +92,8 @@
         </div>
         <button class="btn full" type="button" onclick="testBellAndNotif()">Tes Bunyi &amp; Notifikasi</button>
       </div>
-    </aside>
+      <button class="btn full" type="button" onclick="logoutAccount()">Keluar akun</button>
+      </aside>
 
     <main class="main">
       <header class="topbar">
