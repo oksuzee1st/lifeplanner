@@ -104,61 +104,58 @@ function waitForGisSdk(timeoutMs = 5000) {
 }
 
 function requestOauthToken({ prompt = '', timeoutMs = 20000 } = {}) {
-  return new Promise(async (resolve, reject) => {
-    const ready = await waitForGisSdk(Math.min(timeoutMs, 5000));
-    if (!ready) {
-      reject(new Error('gis_sdk_not_ready'));
-      return;
-    }
+  const clientId = getGoogleClientId();
+  if (!clientId) {
+    return Promise.reject(new Error('missing_client_id'));
+  }
 
-    const clientId = getGoogleClientId();
-    if (!clientId) {
-      reject(new Error('missing_client_id'));
-      return;
-    }
+  return waitForGisSdk(Math.min(timeoutMs, 5000)).then((ready) => {
+    if (!ready) throw new Error('gis_sdk_not_ready');
 
-    let settled = false;
-    const finishResolve = (val) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(val);
-    };
-    const finishReject = (err) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(err instanceof Error ? err : new Error(String(err || 'oauth_error')));
-    };
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finishResolve = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const finishReject = (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err || 'oauth_error')));
+      };
 
-    const timer = setTimeout(() => {
-      finishReject(new Error('oauth_timeout'));
-    }, timeoutMs);
+      const timer = setTimeout(() => {
+        finishReject(new Error('oauth_timeout'));
+      }, timeoutMs);
 
-    try {
-      const client = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: SCOPES,
-        callback: (resp) => {
-          if (!resp || resp.error) {
-            finishReject(new Error(resp?.error || 'oauth_denied'));
-            return;
+      try {
+        const client = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: SCOPES,
+          callback: (resp) => {
+            if (!resp || resp.error) {
+              finishReject(new Error(resp?.error || 'oauth_denied'));
+              return;
+            }
+            if (!resp.access_token) {
+              finishReject(new Error('empty_access_token'));
+              return;
+            }
+            finishResolve(resp);
+          },
+          error_callback: (err) => {
+            finishReject(new Error(err?.type || err?.message || 'oauth_popup_error'));
           }
-          if (!resp.access_token) {
-            finishReject(new Error('empty_access_token'));
-            return;
-          }
-          finishResolve(resp);
-        },
-        error_callback: (err) => {
-          finishReject(new Error(err?.type || err?.message || 'oauth_popup_error'));
-        }
-      });
+        });
 
-      client.requestAccessToken({ prompt });
-    } catch (err) {
-      finishReject(err);
-    }
+        client.requestAccessToken({ prompt });
+      } catch (err) {
+        finishReject(err);
+      }
+    });
   });
 }
 
@@ -211,11 +208,13 @@ async function applyGoogleAccountSession(token, { restoreDrive = false } = {}) {
   if (typeof renderContent === 'function') renderContent();
 
   if (restoreDrive && navigator.onLine) {
-    const restored = await loadStateFromGoogleDrive({ silent: true });
-    if (!restored) {
-      await saveToGoogleDrive({ silent: true });
-    }
-    if (typeof renderContent === 'function') renderContent();
+    loadStateFromGoogleDrive({ silent: true })
+      .then((restored) => (restored ? true : saveToGoogleDrive({ silent: true })))
+      .then(() => flushPendingCalendarSync())
+      .then(() => {
+        if (typeof renderContent === 'function') renderContent();
+      })
+      .catch(() => {});
   }
 
   return info;
@@ -251,7 +250,7 @@ async function trySilentGoogleAuth() {
         timeoutMs: SILENT_AUTH_TIMEOUT_MS
       });
       setGoogleToken(resp.access_token, resp.expires_in);
-      await flushPendingCalendarSync();
+      flushPendingCalendarSync().catch(() => {});
       return true;
     } catch {
       clearGoogleToken();
@@ -269,6 +268,9 @@ async function trySilentGoogleAuth() {
 async function loginGoogle(afterLoginCallback, { forceConsent = false } = {}) {
   if (interactiveAuthPromise) return interactiveAuthPromise;
 
+  const loginBtn = document.querySelector('#login-screen button.primary, #login-screen button');
+  if (loginBtn) loginBtn.disabled = true;
+
   interactiveAuthPromise = (async () => {
     setAuthStatusText('Membuka jendela masuk Google...');
     try {
@@ -278,7 +280,6 @@ async function loginGoogle(afterLoginCallback, { forceConsent = false } = {}) {
       });
       setGoogleToken(resp.access_token, resp.expires_in);
       const info = await applyGoogleAccountSession(googleAccessToken, { restoreDrive: true });
-      await flushPendingCalendarSync();
 
       setAuthStatusText('');
       if (typeof showToast === 'function') {
@@ -296,6 +297,7 @@ async function loginGoogle(afterLoginCallback, { forceConsent = false } = {}) {
       if (typeof showToast === 'function') showToast(msg);
       return false;
     } finally {
+      if (loginBtn) loginBtn.disabled = false;
       interactiveAuthPromise = null;
       globalThis.interactiveAuthPromise = null;
     }
@@ -485,23 +487,29 @@ async function saveToGoogleDrive({ silent = false } = {}) {
   }
 }
 
+function formatOffsetDateTime(dateStr, timeStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [hh, mm] = timeStr.split(':').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
+  const endDt = new Date(dt.getTime() + 60 * 60 * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (x) =>
+    `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}T${pad(x.getHours())}:${pad(x.getMinutes())}:00`;
+  return { start: fmt(dt), end: fmt(endDt) };
+}
+
 function buildCalendarPayload(item) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
   const startDate = item.date || item.dueDate || new Date().toISOString().slice(0, 10);
   const startTime = item.time || item.dueTime || '';
 
   if (startTime) {
-    const startIso = `${startDate}T${startTime}:00`;
-    const startMs = new Date(startIso).getTime();
-    const endIso = Number.isNaN(startMs)
-      ? `${startDate}T${startTime}:00`
-      : new Date(startMs + 60 * 60 * 1000).toISOString().slice(0, 19);
-
+    const { start, end } = formatOffsetDateTime(startDate, startTime);
     return {
       summary: item.title || 'Pengingat Life Planner',
       description: item.notes || 'Disinkronkan dari Life Planner PWA',
-      start: { dateTime: startIso, timeZone: tz },
-      end: { dateTime: endIso, timeZone: tz }
+      start: { dateTime: start, timeZone: tz },
+      end: { dateTime: end, timeZone: tz }
     };
   }
 
