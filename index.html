@@ -4,490 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Life Planner</title>
-  <meta name="description" content="Life planner bergaya Notion dengan mode lokal-first, dukungan offline PWA, Google Drive, dan Google Calendar." />
-  <meta name="theme-color" content="#191919" />
+  <meta name="description" content="Life planner bergaya Notion dengan mode lokal-first, PWA offline, Google Drive, dan Google Calendar." />
+  <meta name="theme-color" content="#141518" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-
-  <style>
-    :root {
-      --bg: #f7f6f3;
-      --panel: #ffffff;
-      --sidebar: #efeee9;
-      --text: #252422;
-      --muted: #6e6a63;
-      --border: #e3e0d8;
-      --accent: #2563eb;
-      --accent-soft: rgba(37, 99, 235, 0.14);
-      --danger: #dc2626;
-      --ok: #16a34a;
-      --warn: #d97706;
-    }
-
-    html.dark {
-      --bg: #141414;
-      --panel: #1c1c1c;
-      --sidebar: #181818;
-      --text: #eceae4;
-      --muted: #9a968e;
-      --border: #2c2c2c;
-      --accent: #3b82f6;
-      --accent-soft: rgba(59, 130, 246, 0.18);
-      --danger: #ef4444;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .app-shell {
-      display: flex;
-      min-height: 100vh;
-      width: 100%;
-      overflow-x: hidden;
-    }
-
-    /* Sidebar anti-tumpuk */
-    .sidebar {
-      width: 280px;
-      min-width: 280px;
-      max-width: 86vw;
-      flex-shrink: 0;
-      background: var(--sidebar);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 14px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      transition: transform 0.2s ease, width 0.2s ease, min-width 0.2s ease, padding 0.2s ease;
-    }
-
-    .sidebar.collapsed {
-      width: 0;
-      min-width: 0;
-      padding: 0;
-      border-right: none;
-      overflow: hidden;
-    }
-
-    .sidebar-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      font-weight: 700;
-      font-size: 14px;
-    }
-
-    .brand-badge {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      font-size: 12px;
-    }
-
-    .brand-text {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .icon-btn {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 9px;
-      font-size: 12px;
-      cursor: pointer;
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-
-    .icon-btn:hover {
-      border-color: var(--accent);
-    }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      min-width: 0;
-    }
-
-    .account-card {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 999px;
-      object-fit: cover;
-      flex-shrink: 0;
-      background: var(--accent-soft);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 13px;
-    }
-
-    .account-meta {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .account-name {
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .account-sub {
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 2px;
-    }
-
-    .section-label {
-      font-size: 10.5px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-      font-weight: 700;
-      margin: 4px 4px 2px;
-    }
-
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .nav-btn {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text);
-      font-size: 13px;
-      cursor: pointer;
-      text-align: left;
-      min-width: 0;
-    }
-
-    .nav-btn span.label {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .nav-btn:hover {
-      background: var(--panel);
-    }
-
-    .nav-btn.active {
-      background: var(--accent-soft);
-      border-color: rgba(59, 130, 246, 0.35);
-      font-weight: 600;
-    }
-
-    .status-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-      min-width: 0;
-    }
-
-    .pill {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .pill.off {
-      background: rgba(217, 119, 6, 0.16);
-      color: var(--warn);
-    }
-
-    .pill.on {
-      background: rgba(34, 197, 94, 0.16);
-      color: var(--ok);
-    }
-
-    .btn-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .btn.full {
-      width: 100%;
-    }
-
-    .switch-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12.5px;
-      margin: 8px 0 10px;
-    }
-
-    /* Main content */
-    .main {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 18px;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .topbar-title {
-      font-size: 15px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .content {
-      padding: 18px;
-      max-width: 1080px;
-      width: 100%;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px;
-    }
-
-    .stat-num {
-      font-size: 24px;
-      font-weight: 700;
-      margin-top: 4px;
-    }
-
-    .row-form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    input, textarea, select {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 9px 11px;
-      font-size: 13px;
-      font-family: inherit;
-    }
-
-    .row-form input[type="text"] {
-      flex: 1 1 220px;
-    }
-
-    .row-form input[type="datetime-local"] {
-      width: auto;
-      flex: 0 1 210px;
-    }
-
-    .list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-    }
-
-    .item-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .item-title {
-      font-size: 13.5px;
-      word-break: break-word;
-    }
-
-    .item-title.done {
-      text-decoration: line-through;
-      color: var(--muted);
-    }
-
-    .item-meta {
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    .backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.5);
-      z-index: 35;
-    }
-
-    .toast {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 60;
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 12.5px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-      opacity: 0;
-      transform: translateY(8px);
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      pointer-events: none;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    @media (max-width: 820px) {
-      .sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        z-index: 40;
-      }
-
-      .sidebar.collapsed {
-        transform: translateX(-105%);
-        width: 280px;
-        min-width: 280px;
-        padding: 14px;
-      }
-
-      .backdrop.open {
-        display: block;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div id="backdrop" class="backdrop" onclick="toggleSidebar(false)"></div>
@@ -497,7 +18,7 @@
       <div class="sidebar-top">
         <div class="brand">
           <div class="brand-badge">LP</div>
-          <span class="brand-text">Life Planner</span>
+          <span class="brand-title">Life Planner</span>
         </div>
         <button class="icon-btn" type="button" onclick="toggleTheme()" title="Ganti Tema">☀/☾</button>
         <button class="icon-btn" type="button" onclick="toggleSidebar()" title="Sembunyikan Sidebar">«</button>
@@ -532,7 +53,7 @@
 
       <div class="card">
         <div class="status-row">
-          <span class="section-label" style="margin:0;">Pengingat & Drive</span>
+          <span class="section-label" style="padding:0;">Pengingat & Drive</span>
           <span id="sync-pill" class="pill off">Belum Aktif</span>
         </div>
         <div class="btn-grid">
@@ -541,7 +62,7 @@
         </div>
         <div class="switch-row">
           <span>Bunyi Lonceng</span>
-          <input id="bell-toggle" type="checkbox" style="width:auto;" checked onchange="toggleBell(this.checked)" />
+          <input id="bell-toggle" type="checkbox" checked onchange="toggleBell(this.checked)" />
         </div>
         <button class="btn full" type="button" onclick="testBellAndNotif()">Tes Bunyi & Notifikasi</button>
       </div>
@@ -550,10 +71,10 @@
     <main class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="open-sidebar-btn" class="icon-btn" type="button" onclick="toggleSidebar(true)">☰</button>
+          <button class="icon-btn" type="button" onclick="toggleSidebar(true)">☰</button>
           <div id="page-title" class="topbar-title">Beranda (Daily HQ)</div>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div class="topbar-right">
           <span id="net-pill" class="pill on">Online</span>
           <button class="icon-btn" type="button" onclick="exportJSON()">Ekspor JSON</button>
         </div>
@@ -567,9 +88,10 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
-    const STORAGE_KEY = 'life_planner_state_v1';
+    const STORAGE_KEY = 'life_planner_state_v2';
     const DRIVE_FILE_NAME = 'life-planner-backup.json';
     const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
+    const DEFAULT_GOOGLE_CLIENT_ID = '923716276410-brqnifoljtql740vd2d299vbbejqiqt2.apps.googleusercontent.com';
 
     const DEFAULT_STATE = {
       profile: {
@@ -580,18 +102,18 @@
       },
       settings: {
         bellEnabled: true,
-        googleClientId: '',
+        googleClientId: DEFAULT_GOOGLE_CLIENT_ID,
         driveFileId: '',
         lastSync: ''
       },
       tasks: [
-        { id: 't1', title: 'Verifikasi manifest.webmanifest & sw.js di GitHub Pages', due: '', done: false }
+        { id: 't1', title: 'Review target harian & prioritas', dueDate: '', dueTime: '08:00', done: false }
       ],
       habits: [
-        { id: 'h1', title: 'Cek target harian', streak: 0, doneToday: false }
+        { id: 'h1', title: 'Cek checklist pagi', streak: 0, doneToday: false }
       ],
       notes: [
-        { id: 'n1', title: 'Catatan Deploy', body: 'Mode lokal aktif. Hubungkan Google OAuth di menu Ekosistem Google & Profil untuk backup Drive.' }
+        { id: 'n1', title: 'Catatan Cepat', body: 'Data tersimpan otomatis di perangkat ini. Gunakan menu Ekosistem Google & Profil untuk backup Drive.' }
       ]
     };
 
@@ -599,18 +121,23 @@
     let currentView = 'home';
     let googleAccessToken = '';
     let tokenClient = null;
+    let showFullClientId = false;
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        return {
+        const merged = {
           ...structuredClone(DEFAULT_STATE),
           ...parsed,
           profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
           settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) }
         };
+        if (!merged.settings.googleClientId) {
+          merged.settings.googleClientId = DEFAULT_GOOGLE_CLIENT_ID;
+        }
+        return merged;
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
@@ -630,20 +157,59 @@
       showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
     function getInitials(name) {
       const parts = (name || 'LP').trim().split(/\s+/);
       return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'LP';
     }
 
+    function maskClientId(id = '') {
+      const clean = id.trim();
+      if (!clean) return 'Belum diatur';
+      if (clean.length < 16) return '••••••••';
+      return `${clean.slice(0, 6)}••••••••${clean.slice(-10)}`;
+    }
+
+    function buildDateOptions(selected = '') {
+      const options = ['<option value="">Tanpa tanggal</option>'];
+      const now = new Date();
+      for (let i = 0; i < 60; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+        const iso = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString('id-ID', {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        });
+        options.push(`<option value="${iso}" ${selected === iso ? 'selected' : ''}>${label}</option>`);
+      }
+      return options.join('');
+    }
+
+    function buildTimeOptions(selected = '09:00') {
+      const options = ['<option value="">Tanpa jam</option>'];
+      for (let h = 0; h < 24; h++) {
+        for (const m of ['00', '30']) {
+          const val = `${String(h).padStart(2, '0')}:${m}`;
+          options.push(`<option value="${val}" ${selected === val ? 'selected' : ''}>${val} WIB</option>`);
+        }
+      }
+      return options.join('');
+    }
+
     function renderSidebarProfile() {
-      const avatar = document.getElementById('avatar-fallback');
-      const nameEl = document.getElementById('profile-name');
-      const subEl = document.getElementById('profile-sub');
-      avatar.textContent = getInitials(state.profile.name);
-      nameEl.textContent = state.profile.name || 'Profil Lokal';
-      subEl.textContent = state.profile.googleSignedIn && state.profile.email
-        ? `${state.profile.email} • Google`
-        : (state.profile.subtitle || 'Penyimpanan lokal');
+      document.getElementById('avatar-fallback').textContent = getInitials(state.profile.name);
+      document.getElementById('profile-name').textContent = state.profile.name || 'Profil Lokal';
+      document.getElementById('profile-sub').textContent =
+        state.profile.googleSignedIn && state.profile.email
+          ? `${state.profile.email} • Google`
+          : (state.profile.subtitle || 'Penyimpanan lokal');
       document.getElementById('bell-toggle').checked = !!state.settings.bellEnabled;
     }
 
@@ -720,12 +286,16 @@
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification('Life Planner', { body: 'Tes bunyi lonceng & notifikasi berhasil.' });
       } else {
-        showToast('Lonceng berbunyi (aktifkan Izin Notif untuk banner)');
+        showToast('Lonceng berbunyi');
       }
     }
 
     function exportJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const safeState = {
+        ...state,
+        settings: { ...state.settings, driveFileId: '' }
+      };
+      const blob = new Blob([JSON.stringify(safeState, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -747,9 +317,12 @@
             profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
             settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) }
           };
+          if (!state.settings.googleClientId) {
+            state.settings.googleClientId = DEFAULT_GOOGLE_CLIENT_ID;
+          }
           saveState();
           renderContent();
-          showToast('Data JSON berhasil diimpor');
+          showToast('Backup JSON berhasil diimpor');
         } catch {
           showToast('File JSON tidak valid');
         }
@@ -758,30 +331,29 @@
     }
 
     function saveProfileForm() {
-      const name = document.getElementById('inp-profile-name').value.trim();
-      const subtitle = document.getElementById('inp-profile-sub').value.trim();
-      state.profile.name = name || 'Profil Lokal';
-      state.profile.subtitle = subtitle || 'Penyimpanan lokal';
+      state.profile.name = document.getElementById('inp-profile-name').value.trim() || 'Profil Lokal';
+      state.profile.subtitle = document.getElementById('inp-profile-sub').value.trim() || 'Penyimpanan lokal';
       saveState();
       showToast('Profil lokal disimpan');
     }
 
-    function saveGoogleClientId() {
-      const cid = document.getElementById('inp-client-id').value.trim();
-      state.settings.googleClientId = cid;
+    function saveClientIdOverride() {
+      const val = document.getElementById('inp-client-id').value.trim();
+      state.settings.googleClientId = val || DEFAULT_GOOGLE_CLIENT_ID;
       saveState();
-      showToast('Google OAuth Client ID disimpan');
+      renderContent();
+      showToast('Client ID diperbarui');
+    }
+
+    function toggleClientIdMask() {
+      showFullClientId = !showFullClientId;
+      renderContent();
     }
 
     function loginGoogle() {
-      const clientId = state.settings.googleClientId.trim();
-      if (!clientId) {
-        switchView('google');
-        showToast('Isi Google OAuth Client ID terlebih dahulu');
-        return;
-      }
+      const clientId = (state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID).trim();
       if (!window.google?.accounts?.oauth2) {
-        showToast('SDK Google belum termuat, cek koneksi');
+        showToast('SDK Google belum siap, coba lagi sebentar');
         return;
       }
       tokenClient = window.google.accounts.oauth2.initTokenClient({
@@ -818,10 +390,9 @@
         return;
       }
       const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
-      const payload = JSON.stringify(state, null, 2);
       const form = new FormData();
       form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-      form.append('file', new Blob([payload], { type: 'application/json' }));
+      form.append('file', new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
 
       const method = state.settings.driveFileId ? 'PATCH' : 'POST';
       const url = state.settings.driveFileId
@@ -847,11 +418,13 @@
 
     function addTask() {
       const title = document.getElementById('task-title').value.trim();
-      const due = document.getElementById('task-due').value;
+      const dueDate = document.getElementById('task-date').value;
+      const dueTime = document.getElementById('task-time').value;
       if (!title) return;
-      state.tasks.unshift({ id: 't' + Date.now(), title, due, done: false });
+      state.tasks.unshift({ id: 't' + Date.now(), title, dueDate, dueTime, done: false });
       saveState();
       renderContent();
+      showToast('Tugas ditambahkan');
     }
 
     function toggleTask(id) {
@@ -893,14 +466,9 @@
       renderContent();
     }
 
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, (m) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-
     function renderContent() {
       const box = document.getElementById('content');
+
       if (currentView === 'home') {
         const pending = state.tasks.filter((t) => !t.done).length;
         const doneHabits = state.habits.filter((h) => h.doneToday).length;
@@ -917,36 +485,40 @@
                 ${state.tasks.slice(0, 5).map((t) => `
                   <div class="item">
                     <div class="item-left">
-                      <input type="checkbox" style="width:auto;" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
-                      <span class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</span>
+                      <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
+                      <div>
+                        <div class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</div>
+                        ${(t.dueDate || t.dueTime) ? `<div class="item-meta">${escapeHtml(t.dueDate)} ${escapeHtml(t.dueTime)}</div>` : ''}
+                      </div>
                     </div>
                   </div>
                 `).join('') || '<div class="item-meta">Belum ada tugas.</div>'}
               </div>
             </div>
             <div class="card">
-              <h3 style="margin:0 0 10px;">Status Penyimpanan</h3>
+              <h3 style="margin:0 0 10px;">Ringkasan Sinkronisasi</h3>
               <div class="item-meta">Profil: <strong>${escapeHtml(state.profile.name)}</strong></div>
-              <div class="item-meta" style="margin-top:6px;">Sinkronisasi Drive terakhir: ${escapeHtml(state.settings.lastSync || 'Belum pernah')}</div>
+              <div class="item-meta">Backup Drive terakhir: ${escapeHtml(state.settings.lastSync || 'Belum pernah')}</div>
             </div>
           </div>
         `;
       } else if (currentView === 'tasks') {
         box.innerHTML = `
           <div class="card">
-            <div class="row-form">
+            <div class="task-form-grid">
               <input id="task-title" type="text" placeholder="Tambah tugas atau pengingat..." />
-              <input id="task-due" type="datetime-local" />
+              <select id="task-date">${buildDateOptions()}</select>
+              <select id="task-time">${buildTimeOptions('09:00')}</select>
               <button class="btn primary" type="button" onclick="addTask()">Tambah</button>
             </div>
             <div class="list">
               ${state.tasks.map((t) => `
                 <div class="item">
                   <div class="item-left">
-                    <input type="checkbox" style="width:auto;" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
+                    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
                     <div>
                       <div class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</div>
-                      ${t.due ? `<div class="item-meta">${escapeHtml(t.due)}</div>` : ''}
+                      ${(t.dueDate || t.dueTime) ? `<div class="item-meta">📅 ${escapeHtml(t.dueDate || '-')} • 🕒 ${escapeHtml(t.dueTime || '-')}</div>` : ''}
                     </div>
                   </div>
                   <button class="icon-btn" type="button" onclick="deleteTask('${t.id}')">Hapus</button>
@@ -958,7 +530,7 @@
       } else if (currentView === 'habits') {
         box.innerHTML = `
           <div class="card">
-            <div class="row-form">
+            <div class="task-form-grid" style="grid-template-columns: 1fr auto;">
               <input id="habit-title" type="text" placeholder="Nama habit harian..." />
               <button class="btn primary" type="button" onclick="addHabit()">Tambah</button>
             </div>
@@ -966,7 +538,7 @@
               ${state.habits.map((h) => `
                 <div class="item">
                   <div class="item-left">
-                    <input type="checkbox" style="width:auto;" ${h.doneToday ? 'checked' : ''} onchange="toggleHabit('${h.id}')" />
+                    <input type="checkbox" ${h.doneToday ? 'checked' : ''} onchange="toggleHabit('${h.id}')" />
                     <div>
                       <div class="item-title ${h.doneToday ? 'done' : ''}">${escapeHtml(h.title)}</div>
                       <div class="item-meta">Streak: ${h.streak} hari</div>
@@ -979,7 +551,7 @@
         `;
       } else if (currentView === 'notes') {
         box.innerHTML = `
-          <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+          <div class="card form-stack">
             <input id="note-title" type="text" placeholder="Judul catatan..." />
             <textarea id="note-body" rows="3" placeholder="Tulis catatan..."></textarea>
             <button class="btn primary" style="align-self:flex-start;" type="button" onclick="addNote()">Simpan Catatan</button>
@@ -994,28 +566,37 @@
           </div>
         `;
       } else if (currentView === 'google') {
+        const currentId = state.settings.googleClientId || DEFAULT_GOOGLE_CLIENT_ID;
         box.innerHTML = `
           <div class="grid-2">
-            <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="card form-stack">
               <h3 style="margin:0;">Profil Lokal</h3>
               <input id="inp-profile-name" type="text" value="${escapeHtml(state.profile.name)}" placeholder="Nama tampilan" />
               <input id="inp-profile-sub" type="text" value="${escapeHtml(state.profile.subtitle)}" placeholder="Keterangan penyimpanan" />
               <button class="btn primary" type="button" onclick="saveProfileForm()">Simpan Profil</button>
             </div>
-            <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="card form-stack">
               <h3 style="margin:0;">Google OAuth & Drive</h3>
-              <input id="inp-client-id" type="text" value="${escapeHtml(state.settings.googleClientId)}" placeholder="Paste Google OAuth Client ID" />
+              <div class="masked-box">
+                <span>${escapeHtml(showFullClientId ? currentId : maskClientId(currentId))}</span>
+                <button class="icon-btn" type="button" onclick="toggleClientIdMask()">${showFullClientId ? 'Samarkan' : 'Tampilkan'}</button>
+              </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button class="btn" type="button" onclick="saveGoogleClientId()">Simpan Client ID</button>
                 <button class="btn primary" type="button" onclick="loginGoogle()">Login Google</button>
                 <button class="btn" type="button" onclick="saveToGoogleDrive()">Simpan Drive</button>
               </div>
-              <div class="item-meta">Backup file: <code>${DRIVE_FILE_NAME}</code></div>
+              <details class="advanced">
+                <summary>Pengaturan Lanjutan (Override Client ID)</summary>
+                <div class="form-stack" style="margin-top:10px;">
+                  <input id="inp-client-id" type="text" value="${escapeHtml(currentId)}" placeholder="Client ID opsional" />
+                  <button class="btn" type="button" onclick="saveClientIdOverride()">Simpan Override</button>
+                </div>
+              </details>
               <div class="item-meta">Privasi: <a href="./privacy-policy.html" style="color:var(--accent);">privacy-policy.html</a></div>
             </div>
           </div>
-          <div class="card">
-            <h3 style="margin:0 0 10px;">Impor Backup JSON</h3>
+          <div class="card form-stack">
+            <h3 style="margin:0;">Impor Backup JSON</h3>
             <input type="file" accept="application/json" onchange="importJSON(this.files[0])" />
           </div>
         `;
