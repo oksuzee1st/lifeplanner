@@ -40,13 +40,17 @@ function syncGateVisibility() {
 }
 
 function enterLocalMode() {
-  const localKey = activeSession?.accountKey || 'local_default';
+  const localKey = activeSession?.mode === 'local' && activeSession?.accountKey
+    ? activeSession.accountKey
+    : 'local_default';
+
   activeSession = { mode: 'local', accountKey: localKey };
   saveSession(activeSession);
+  writeGoogleSessionMeta(null);
 
   state = loadStateForAccount(localKey);
   state.account = {
-    ...state.account,
+    ...(state.account || {}),
     name: state.account?.name || 'Mode Lokal',
     googleSignedIn: false
   };
@@ -60,11 +64,12 @@ function enterLocalMode() {
 
 function logoutAccount() {
   clearGoogleToken();
+  writeGoogleSessionMeta(null);
   activeSession = { mode: '', accountKey: '' };
   saveSession(activeSession);
   syncGateVisibility();
   if (typeof renderSyncStatus === 'function') renderSyncStatus();
-  if (typeof showToast === 'function') showToast('Keluar dari sesi aktif');
+  if (typeof showToast === 'function') showToast('Keluar dari sesi akun');
 }
 
 function updateNetPill() {
@@ -75,12 +80,82 @@ function updateNetPill() {
   el.classList.toggle('offline', !online);
 }
 
+function getReminderCollection() {
+  if (Array.isArray(state.reminders)) return state.reminders;
+  return state.tasks || [];
+}
+
+async function saveEditedReminder(reminderId, updates = {}) {
+  const list = getReminderCollection();
+  const item = list.find((r) => r.id === reminderId);
+  if (!item) return false;
+
+  Object.assign(item, updates, { pendingCalendarSync: true });
+  saveState();
+  if (typeof renderContent === 'function') renderContent();
+
+  const ok = await upsertCalendarEventForItem(item, true);
+  if (ok) {
+    await saveToGoogleDrive({ silent: true });
+    if (typeof showToast === 'function') showToast('Pengingat diperbarui & tersinkron ke Calendar');
+  }
+  return ok;
+}
+
+async function deleteReminder(reminderId) {
+  const list = getReminderCollection();
+  const idx = list.findIndex((r) => r.id === reminderId);
+  if (idx === -1) return false;
+
+  const [removed] = list.splice(idx, 1);
+  saveState();
+  if (typeof renderContent === 'function') renderContent();
+
+  const eventId = removed?.calendarEventId;
+  if (!eventId) {
+    await saveToGoogleDrive({ silent: true });
+    if (typeof showToast === 'function') showToast('Pengingat dihapus');
+    return true;
+  }
+
+  try {
+    const ok = await deleteCalendarEventById(eventId, true);
+    if (!ok) {
+      queueCalendarDelete(eventId);
+      if (typeof showToast === 'function') showToast('Dihapus lokal; hapus Calendar antre');
+      return false;
+    }
+    await saveToGoogleDrive({ silent: true });
+    if (typeof showToast === 'function') showToast('Pengingat & event Calendar dihapus');
+    return true;
+  } catch (err) {
+    queueCalendarDelete(eventId);
+    if (typeof showToast === 'function') showToast(`Hapus Calendar antre: ${err.message}`);
+    return false;
+  }
+}
+
 function safeBoot() {
   try {
     activeSession = loadSession();
+    const meta = typeof readGoogleSessionMeta === 'function' ? readGoogleSessionMeta() : null;
+
+    if (!activeSession?.mode && meta?.accountKey) {
+      activeSession = { mode: 'google', accountKey: meta.accountKey };
+      saveSession(activeSession);
+    }
+
     state = activeSession?.mode
       ? loadStateForAccount(activeSession.accountKey || 'local_default')
       : createDefaultState();
+
+    state.pendingCalendarDeletes = Array.isArray(state.pendingCalendarDeletes)
+      ? state.pendingCalendarDeletes
+      : [];
+
+    if (activeSession?.mode === 'google' && typeof hydrateGoogleAccountFromCache === 'function') {
+      hydrateGoogleAccountFromCache();
+    }
 
     syncGateVisibility();
     if (typeof renderSidebarAccount === 'function') renderSidebarAccount();
