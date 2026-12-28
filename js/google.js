@@ -22,11 +22,7 @@ let flushPromise = null;
 const calendarLocks = new Map();
 
 function getGoogleClientId() {
-  const overrideId = state?.settings?.googleClientId;
-  if (typeof overrideId === 'string' && overrideId.trim()) {
-    return overrideId.trim();
-  }
-  return String(DEFAULT_GOOGLE_CLIENT_ID || '').trim();
+  return DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 function readGoogleSessionMeta() {
@@ -250,7 +246,7 @@ function hydrateGoogleAccountFromCache() {
 }
 
 async function trySilentGoogleAuth() {
-  if (activeSession?.mode !== 'google' || !navigator.onLine) return false;
+  if (!hasConsent() || activeSession?.mode !== 'google' || !navigator.onLine) return false;
   if (isGoogleTokenValid()) return true;
   if (silentAuthPromise) return silentAuthPromise;
   if (interactiveAuthPromise) return false;
@@ -272,6 +268,11 @@ async function trySilentGoogleAuth() {
 }
 
 async function loginGoogle(afterLoginCallback, { forceConsent = false, renewOnly = false } = {}) {
+  if (!hasConsent()) {
+    const dialog = document.getElementById('consent-dialog');
+    if (!dialog.open) dialog.showModal();
+    return false;
+  }
   if (interactiveAuthPromise) return interactiveAuthPromise;
   const loginBtn = document.getElementById('auth-google-btn');
   if (loginBtn) loginBtn.disabled = true;

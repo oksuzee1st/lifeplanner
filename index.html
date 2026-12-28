@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Life Planner</title>
   <meta name="description" content="Life planner PWA dengan login Google, backup Drive, sinkronisasi Calendar, dan mode offline." />
-  <meta name="theme-color" content="#141518" />
+  <meta name="theme-color" content="#101113" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <svg hidden><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></symbol><symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/></symbol><symbol id="i-habits" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5"/></symbol><symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/></symbol><symbol id="i-google" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 000-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol></svg>
   <section id="login-screen" class="auth-screen">
     <div class="auth-card">
       <div class="auth-brand">
@@ -50,7 +51,7 @@
           <div class="brand-badge">LP</div>
           <span class="brand-title">Life Planner</span>
         </div>
-        <button class="icon-btn" type="button" onclick="toggleTheme()" title="Ganti Tema">☀/☾</button>
+        <button class="icon-btn" type="button" onclick="toggleTheme()" title="Ganti Tema">Tema</button>
         <button class="icon-btn" type="button" onclick="toggleSidebar(false)" title="Sembunyikan Sidebar">«</button>
       </div>
 
@@ -64,11 +65,11 @@
 
       <div class="section-label">Halaman</div>
       <nav class="nav-list">
-        <button class="nav-btn active" data-view="home" onclick="switchView('home')">🏠 <span class="label">Beranda</span></button>
-        <button class="nav-btn" data-view="tasks" onclick="switchView('tasks')">📋 <span class="label">Tugas &amp; Pengingat</span></button>
-        <button class="nav-btn" data-view="habits" onclick="switchView('habits')">🔁 <span class="label">Habit Harian</span></button>
-        <button class="nav-btn" data-view="notes" onclick="switchView('notes')">📝 <span class="label">Catatan</span></button>
-        <button class="nav-btn" data-view="google" onclick="switchView('google')">☁️ <span class="label">Akun &amp; Sinkronisasi</span></button>
+        <button class="nav-btn active" data-view="home" onclick="switchView('home')"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span class="label">Beranda</span></button>
+        <button class="nav-btn" data-view="tasks" onclick="switchView('tasks')"><svg class="ic" aria-hidden="true"><use href="#i-tasks"/></svg><span class="label">Tugas &amp; Pengingat</span></button>
+        <button class="nav-btn" data-view="habits" onclick="switchView('habits')"><svg class="ic" aria-hidden="true"><use href="#i-habits"/></svg><span class="label">Habit Harian</span></button>
+        <button class="nav-btn" data-view="notes" onclick="switchView('notes')"><svg class="ic" aria-hidden="true"><use href="#i-notes"/></svg><span class="label">Catatan</span></button>
+        <button class="nav-btn" data-view="google" onclick="switchView('google')"><svg class="ic" aria-hidden="true"><use href="#i-google"/></svg><span class="label">Akun &amp; Sinkronisasi</span></button>
       </nav>
 
       <div class="card">
@@ -91,7 +92,7 @@
     <main class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="icon-btn" type="button" onclick="toggleSidebar(true)">☰</button>
+          <button class="icon-btn" type="button" onclick="toggleSidebar(true)" aria-label="Menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
           <div id="page-title" class="topbar-title">Beranda</div>
         </div>
         <div class="topbar-right">
@@ -104,7 +105,39 @@
     </main>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <dialog id="edit-dialog">
+    <form method="dialog" class="form-stack">
+      <h2>Edit tugas</h2>
+      <label>Judul<input id="edit-title" type="text" required /></label>
+      <div class="pair">
+        <label>Tanggal<input id="edit-date" type="date" /></label>
+        <label>Jam<input id="edit-time" type="time" /></label>
+      </div>
+      <div class="actions end">
+        <button class="btn" value="cancel" formnovalidate>Batal</button>
+        <button class="btn primary" value="save">Simpan perubahan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="consent-dialog" aria-labelledby="consent-title">
+    <div class="form-stack">
+      <h2 id="consent-title">Persetujuan penggunaan data</h2>
+      <p>Jika masuk dengan Google, Life Planner akan:</p>
+      <ul>
+        <li>membaca nama, email, dan foto profil Anda;</li>
+        <li>membuat dan memperbarui file backup milik aplikasi ini di Google Drive;</li>
+        <li>membuat, mengubah, dan menghapus acara Google Calendar untuk tugas Anda.</li>
+      </ul>
+      <p>Data tersimpan di browser ini dan akun Google Anda. Selengkapnya di <a href="./privacy-policy.html" target="_blank" rel="noopener">Kebijakan Privasi</a>.</p>
+      <div class="actions end">
+        <button class="btn" type="button" onclick="closeConsent()">Batal</button>
+        <button class="btn primary" type="button" onclick="acceptConsent()">Setuju dan lanjutkan</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div role="status" id="toast" ></div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./js/config.js"></script>

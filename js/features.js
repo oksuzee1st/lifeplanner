@@ -9,6 +9,25 @@ const TASK_FILTERS = {
   queue: (t) => t.pendingCalendarSync
 };
 let taskFilter = 'all';
+const CONSENT_KEY = 'lp_consent_v1';
+const hasConsent = () => Boolean(localStorage.getItem(CONSENT_KEY));
+
+function closeConsent() {
+  document.getElementById('consent-dialog').close();
+}
+
+function acceptConsent() {
+  localStorage.setItem(CONSENT_KEY, new Date().toISOString());
+  closeConsent();
+  loginGoogle(); // masih dalam klik pengguna, jadi popup tidak diblokir
+}
+
+function revokeConsent() {
+  if (!confirm('Cabut akses Google? Data di perangkat ini dan di Drive tidak dihapus.')) return;
+  if (googleAccessToken) window.google?.accounts?.oauth2?.revoke(googleAccessToken, () => {});
+  localStorage.removeItem(CONSENT_KEY);
+  logoutAccount();
+}
 let audioCtx = null;
 let lastDay = '';
 let focus = (() => {

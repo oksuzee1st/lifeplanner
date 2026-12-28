@@ -39,81 +39,159 @@ function renderSyncStatus() {
   pill.className = `pill ${cls}`;
 }
 
-function buildDateOptions(selected = '') {
-  const opts = ['<option value="">Tanpa tanggal</option>'];
-  const now = new Date();
-  for (let i = 0; i < 60; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const label = d.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
-    opts.push(`<option value="${iso}" ${selected === iso ? 'selected' : ''}>${label}</option>`);
-  }
-  return opts.join('');
-}
-
-function buildTimeOptions(selected = '09:00') {
-  const opts = ['<option value="">Tanpa jam</option>'];
-  for (let h = 0; h < 24; h++) {
-    for (const m of ['00', '30']) {
-      const val = `${String(h).padStart(2, '0')}:${m}`;
-      opts.push(`<option value="${val}" ${selected === val ? 'selected' : ''}>${val}</option>`);
-    }
-  }
-  return opts.join('');
-}
-
-function getTaskDate(t) {
-  return t.date || t.dueDate || '';
-}
-
-function getTaskTime(t) {
-  return t.time || t.dueTime || '';
-}
-
-function normalizeDateInput(val) {
-  const clean = String(val || '').trim();
-  if (!clean) return '';
-  return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : null;
-}
-
-function normalizeTimeInput(val) {
-  const clean = String(val || '').trim();
-  if (!clean) return '';
-  const match = clean.match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return null;
-  const h = Number(match[1]);
-  const m = Number(match[2]);
-  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
+function getTaskDate(t) { return t.date || t.dueDate || ''; }
+function getTaskTime(t) { return t.time || t.dueTime || ''; }
+let taskQuery = '';
 
 function openEditTaskModal(taskId) {
-  const task = (state.tasks || []).find((t) => t.id === taskId);
+  const task = [...state.tasks, ...state.reminders].find((t) => t.id === taskId);
   if (!task) return;
-
-  const title = prompt('Edit judul tugas / pengingat:', task.title || '');
-  if (title === null) return;
-  const trimmed = title.trim();
-  if (!trimmed) return showToast('Judul tidak boleh kosong');
-
-  const rawDate = prompt('Tanggal (YYYY-MM-DD, kosongkan jika tanpa tanggal):', getTaskDate(task));
-  if (rawDate === null) return;
-  const cleanDate = normalizeDateInput(rawDate);
-  if (cleanDate === null) return showToast('Format tanggal harus YYYY-MM-DD');
-
-  const rawTime = prompt('Jam (HH:MM, kosongkan jika tanpa jam):', getTaskTime(task));
-  if (rawTime === null) return;
-  const cleanTime = normalizeTimeInput(rawTime);
-  if (cleanTime === null) return showToast('Format jam harus HH:MM');
-
-  saveEditedReminder(taskId, {
-    title: trimmed,
-    date: cleanDate,
-    dueDate: cleanDate,
-    time: cleanTime,
-    dueTime: cleanTime
-  });
+  const dlg = document.getElementById('edit-dialog');
+  const field = (n) => document.getElementById(`edit-${n}`);
+  field('title').value = task.title || '';
+  field('date').value = getTaskDate(task);
+  field('time').value = getTaskTime(task);
+  dlg.returnValue = '';
+  dlg.onclose = () => {
+    const title = field('title').value.trim();
+    if (dlg.returnValue !== 'save' || !title) return;
+    const date = field('date').value;
+    const time = field('time').value;
+    saveEditedReminder(taskId, { title, date, dueDate: date, time, dueTime: time });
+  };
+  dlg.showModal();
 }
+
+function removeEntry(kind, id) {
+  const item = state[kind].find((x) => x.id === id);
+  if (!item || !confirm(`Hapus "${item.title}"?`)) return;
+  state[kind] = state[kind].filter((x) => x.id !== id);
+  state.deletedIds[id] = Date.now();
+  saveState();
+  renderContent();
+}
+
+function searchTasks(value) {
+  taskQuery = value;
+  const q = value.trim().toLowerCase();
+  document.querySelectorAll('.row[data-title]').forEach((row) => row.classList.toggle('hidden', !row.dataset.title.includes(q)));
+}
+
+const empty = (text) => `<p class="empty">${text}</p>`;
+const panel = (title, body, extra = '') => `<section class="panel"><header><h2>${title}</h2>${extra}</header>${body}</section>`;
+
+function dueLabel(t) {
+  const date = getTaskDate(t);
+  const time = getTaskTime(t);
+  const day = !date ? '' : date === localDate() ? 'Hari ini'
+    : new Date(`${date}T00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  return [day, time].filter(Boolean).join(', ');
+}
+
+function taskRow(t, full) {
+  const late = !t.done && getTaskDate(t) && getTaskDate(t) < localDate();
+  const sync = t.pendingCalendarSync ? '<span class="tag warn">Antre sync</span>' : t.calendarEventId ? '<span class="tag">Di Calendar</span>' : '';
+  return `<div class="row" data-title="${escapeHtml(t.title.toLowerCase())}">
+    <input type="checkbox" aria-label="Selesai" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
+    <div class="grow"><div class="title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</div>
+      <div class="meta"><span class="${late ? 'late' : ''}">${late ? 'Terlambat, ' : ''}${escapeHtml(dueLabel(t))}</span>${sync}</div></div>
+    ${full ? `<div class="actions">
+      <button class="btn ghost" type="button" onclick="openEditTaskModal('${t.id}')">Edit</button>
+      <button class="btn ghost" type="button" onclick="syncTaskToCalendar('${t.id}', true)">Sync</button>
+      <button class="btn ghost danger" type="button" onclick="deleteReminder('${t.id}')">Hapus</button></div>` : ''}
+  </div>`;
+}
+
+function groupTasks(tasks) {
+  const today = localDate();
+  const groups = [['Terlambat', []], ['Hari ini', []], ['Mendatang', []], ['Tanpa tanggal', []], ['Selesai', []]];
+  tasks.forEach((t) => {
+    const d = getTaskDate(t);
+    groups[t.done ? 4 : !d ? 3 : d < today ? 0 : d === today ? 1 : 2][1].push(t);
+  });
+  return groups.filter(([, list]) => list.length).map(([name, list]) => {
+    list.sort((a, b) => `${getTaskDate(a)} ${getTaskTime(a)}`.localeCompare(`${getTaskDate(b)} ${getTaskTime(b)}`));
+    return `<h3>${name}</h3>${list.map((t) => taskRow(t, true)).join('')}`;
+  }).join('');
+}
+
+function quickAdd() {
+  return `<div class="quick-add">
+    <input id="task-title" type="text" placeholder="Apa yang perlu dikerjakan?" aria-label="Judul tugas" />
+    <input id="task-date" type="date" value="${localDate()}" aria-label="Tanggal" />
+    <input id="task-time" type="time" aria-label="Jam" />
+    <button class="btn primary" type="button" onclick="addTask()">Tambah tugas</button></div>`;
+}
+
+function habitRow(h) {
+  const dots = Array.from({ length: 7 }, (_, i) => {
+    const d = localDate(new Date(Date.now() - (6 - i) * 864e5));
+    return `<i class="${(h.history || []).includes(d) || h.lastDone === d ? 'on' : ''}" title="${d}"></i>`;
+  }).join('');
+  return `<div class="row">
+    <input type="checkbox" aria-label="Selesai hari ini" ${h.doneToday ? 'checked' : ''} onchange="toggleHabit('${h.id}')" />
+    <div class="grow"><div class="title">${escapeHtml(h.title)}</div><div class="meta">${Number(h.streak) || 0} hari beruntun</div></div>
+    <div class="week" aria-label="7 hari terakhir">${dots}</div>
+    <button class="btn ghost danger" type="button" onclick="removeEntry('habits','${h.id}')">Hapus</button></div>`;
+}
+
+const VIEWS = {
+  home() {
+    const open = state.tasks.filter((t) => !t.done);
+    const now = open.filter((t) => getTaskDate(t) && getTaskDate(t) <= localDate());
+    const list = now.length ? now : open.slice(0, 5);
+    const done = state.habits.filter((h) => h.doneToday).length;
+    return `<div class="hero"><h1>${new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+        <p>${open.length} tugas aktif, ${done} dari ${state.habits.length} habit selesai</p></div>
+      ${quickAdd()}
+      <div class="columns">
+        ${panel(now.length ? 'Perlu dikerjakan hari ini' : 'Tugas berikutnya', list.map((t) => taskRow(t)).join('') || empty('Semua beres. Tambahkan tugas di kolom di atas.'))}
+        <div class="stack">
+          ${panel('Fokus', `<div id="focus-time" class="timer" role="timer">${focusText()}</div>
+            <div class="actions"><button class="btn primary" type="button" onclick="toggleFocus()">${focus.end ? 'Jeda' : 'Mulai fokus'}</button>
+            <button class="btn" type="button" onclick="resetFocus()">Reset</button></div>`)}
+          ${panel('Habit hari ini', state.habits.map(habitRow).join('') || empty('Belum ada habit. Buat di halaman Habit Harian.'))}
+          <button class="btn" type="button" onclick="copyDailySummary()">Salin ringkasan harian</button>
+        </div></div>`;
+  },
+  tasks() {
+    const chips = [['all', 'Semua'], ['active', 'Aktif'], ['done', 'Selesai'], ['queue', 'Antre sync']].map(([k, label]) =>
+      `<button class="${taskFilter === k ? 'selected' : ''}" type="button" aria-pressed="${taskFilter === k}" onclick="setTaskFilter('${k}')">${label} <b>${state.tasks.filter(TASK_FILTERS[k]).length}</b></button>`).join('');
+    const queued = state.pendingCalendarDeletes.length;
+    return `${quickAdd()}
+      <div class="toolbar"><div class="segmented">${chips}</div>
+        <input id="task-search" type="search" placeholder="Cari tugas" value="${escapeHtml(taskQuery)}" oninput="searchTasks(this.value)" /></div>
+      <label class="check"><input type="checkbox" ${state.settings.autoSyncCalendar ? 'checked' : ''} onchange="toggleAutoCalendar(this.checked)" /> Kirim tugas bertanggal ke Google Calendar</label>
+      ${queued ? `<p class="meta">${queued} penghapusan Calendar menunggu sinkronisasi.</p>` : ''}
+      <section class="panel">${groupTasks(state.tasks.filter(TASK_FILTERS[taskFilter])) || empty('Tidak ada tugas di daftar ini.')}</section>`;
+  },
+  habits() {
+    return `<div class="quick-add two"><input id="habit-title" type="text" placeholder="Habit baru, misalnya Baca 10 halaman" />
+        <button class="btn primary" type="button" onclick="addHabit()">Tambah habit</button></div>
+      <section class="panel">${state.habits.map(habitRow).join('') || empty('Belum ada habit.')}</section>`;
+  },
+  notes() {
+    return `<section class="panel form-stack"><input id="note-title" type="text" placeholder="Judul catatan" />
+        <textarea id="note-body" rows="4" placeholder="Tulis catatan"></textarea>
+        <div class="actions end"><button class="btn primary" type="button" onclick="addNote()">Simpan catatan</button></div></section>
+      <div class="notes">${state.notes.map((n) => `<article class="panel"><header><h2>${escapeHtml(n.title)}</h2>
+        <button class="btn ghost danger" type="button" onclick="removeEntry('notes','${n.id}')">Hapus</button></header><p>${escapeHtml(n.body)}</p></article>`).join('')}</div>`;
+  },
+  google() {
+    const isGoogle = activeSession.mode === 'google';
+    const row = (title, text, button) => `<div class="row"><div class="grow"><div class="title">${title}</div><div class="meta">${text}</div></div>${button}</div>`;
+    const btn = (label, action) => `<button class="btn" type="button" onclick="${action}">${label}</button>`;
+    return `${panel('Sinkronisasi', [
+        row('Akun Google', escapeHtml(isGoogle ? state.account.email : 'Belum masuk, data hanya di perangkat ini'), btn(isGoogle ? 'Ganti akun' : 'Masuk', 'loginGoogle()')),
+        row('Cadangkan ke Drive', `Terakhir: ${escapeHtml(state.settings.lastSync || 'belum pernah')}`, btn('Simpan', 'saveToGoogleDrive()')),
+        row('Ambil dari Drive', 'Digabungkan dengan data di perangkat ini', btn('Muat', 'loadStateFromGoogleDrive()')),
+        row('Antrean Calendar', `${[...state.tasks, ...state.reminders].filter((t) => t.pendingCalendarSync).length + state.pendingCalendarDeletes.length} perubahan menunggu`, btn('Sync sekarang', 'flushPendingCalendarSync()'))
+      ].join('') + (isGoogle ? row('Akses Google', 'Cabut izin dan keluar', btn('Cabut akses', 'revokeConsent()')) : ''))}
+      ${panel('Data lokal', row('Ekspor', 'Unduh semua data sebagai JSON', btn('Ekspor JSON', 'exportJSON()'))
+        + row('Impor', 'Gabungkan data dari file backup', '<label class="btn">Pilih file<input class="sr" type="file" accept="application/json" onchange="importJSON(this.files[0])" /></label>'))}
+      <a class="meta" href="./privacy-policy.html">Kebijakan privasi</a>`;
+  }
+};
 
 function renderContent() {
   const box = document.getElementById('content');
@@ -129,139 +207,8 @@ function renderContent() {
     if (on) document.getElementById('page-title').textContent = b.querySelector('.label').textContent;
   });
 
-  const view = typeof currentView !== 'undefined' ? currentView : (state.activeView || 'home');
-
-  if (view === 'home') {
-    const pending = (state.tasks || []).filter((t) => !t.done).length;
-    const doneHabits = (state.habits || []).filter((h) => h.doneToday).length;
-    box.innerHTML = `
-      <div class="stats">
-        <div class="card"><div class="item-meta">Tugas Aktif</div><div class="stat-num">${pending}</div></div>
-        <div class="card"><div class="item-meta">Habit Selesai</div><div class="stat-num">${doneHabits}/${(state.habits || []).length}</div></div>
-        <div class="card"><div class="item-meta">Catatan</div><div class="stat-num">${(state.notes || []).length}</div></div>
-      </div>
-      <div class="card focus-card">
-        <div>
-          <div class="item-meta">Focus Timer 25 menit</div>
-          <div id="focus-time" class="focus-time" role="timer">${focusText()}</div>
-        </div>
-        <div class="item-actions">
-          <button class="btn primary" type="button" onclick="toggleFocus()">${focus.end ? 'Jeda' : 'Mulai Fokus'}</button>
-          <button class="btn" type="button" onclick="resetFocus()">Reset</button>
-          <button class="btn" type="button" onclick="copyDailySummary()">Salin Ringkasan</button>
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="card">
-          <h3 style="margin:0 0 10px;">Tugas Prioritas</h3>
-          <div class="list">
-            ${state.tasks.filter((t) => !t.done).sort((a, b) => (getTaskDate(a) || '9999').localeCompare(getTaskDate(b) || '9999')).slice(0, 5).map((t) => `<div class="item"><div class="item-left"><input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" /><span class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</span></div></div>`).join('') || '<div class="item-meta">Belum ada tugas.</div>'}
-          </div>
-        </div>
-        <div class="card">
-          <h3 style="margin:0 0 10px;">Akun &amp; Drive</h3>
-          <div class="item-meta">Akun: <strong>${escapeHtml(state.account?.email || state.account?.name || '-')}</strong></div>
-          <div class="item-meta">Backup terakhir: ${escapeHtml(state.settings?.lastSync || 'Belum pernah')}</div>
-        </div>
-      </div>`;
-  } else if (view === 'tasks') {
-    const pendingDeletes = (state.pendingCalendarDeletes || []).length;
-    box.innerHTML = `
-      <div class="card">
-        <div class="task-form-grid">
-          <input id="task-title" type="text" placeholder="Tambah tugas atau pengingat..." />
-          <select id="task-date">${buildDateOptions()}</select>
-          <select id="task-time">${buildTimeOptions('09:00')}</select>
-          <button class="btn primary" type="button" onclick="addTask()">Tambah</button>
-        </div>
-        <div class="switch-row" style="justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <label style="display:flex;align-items:center;gap:8px;">
-            <input id="task-sync-cal" type="checkbox" ${state.settings?.autoSyncCalendar ? 'checked' : ''} onchange="toggleAutoCalendar(this.checked)" />
-            Otomatis masukkan ke Google Calendar
-          </label>
-          ${pendingDeletes ? `<span class="item-meta">Antre hapus Calendar: ${pendingDeletes}</span>` : ''}
-        </div>
-        <div class="filter-row" role="group" aria-label="Filter tugas">
-          ${[['all', 'Semua'], ['active', 'Aktif'], ['done', 'Selesai'], ['queue', 'Antre sync']].map(([k, label]) =>
-            `<button class="icon-btn ${taskFilter === k ? 'selected' : ''}" type="button" aria-pressed="${taskFilter === k}" onclick="setTaskFilter('${k}')">${label} (${state.tasks.filter(TASK_FILTERS[k]).length})</button>`).join('')}
-        </div>
-        <div class="list">
-          ${state.tasks.filter(TASK_FILTERS[taskFilter]).map((t) => {
-            const d = getTaskDate(t);
-            const tm = getTaskTime(t);
-            const syncLabel = t.calendarEventId
-              ? (t.pendingCalendarSync ? 'Update Antre' : 'Calendar')
-              : (t.pendingCalendarSync ? 'Antre' : 'Lokal');
-            return `
-            <div class="item">
-              <div class="item-left">
-                <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" />
-                <div>
-                  <div class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</div>
-                  <div class="item-meta">${(d || tm) ? `${escapeHtml(d || '-')} • ${escapeHtml(tm || '-')} • ` : ''}${syncLabel}</div>
-                </div>
-              </div>
-              <div class="item-actions">
-                <button class="icon-btn" type="button" onclick="openEditTaskModal('${t.id}')">Edit</button>
-                <button class="icon-btn" type="button" onclick="syncTaskToCalendar('${t.id}', true)">+ Calendar</button>
-                <button class="icon-btn" type="button" onclick="deleteReminder('${t.id}')">Hapus</button>
-              </div>
-            </div>`;
-          }).join('') || '<div class="item-meta">Tidak ada tugas di daftar ini.</div>'}
-        </div>
-      </div>`;
-  } else if (view === 'habits') {
-    box.innerHTML = `
-      <div class="card">
-        <div class="task-form-grid" style="grid-template-columns:1fr auto;">
-          <input id="habit-title" type="text" placeholder="Nama habit harian..." />
-          <button class="btn primary" type="button" onclick="addHabit()">Tambah</button>
-        </div>
-        <div class="list">
-          ${(state.habits || []).map((h) => `<div class="item"><div class="item-left"><input type="checkbox" ${h.doneToday ? 'checked' : ''} onchange="toggleHabit('${h.id}')" /><div><div class="item-title ${h.doneToday ? 'done' : ''}">${escapeHtml(h.title)}</div><div class="item-meta">Streak: ${h.streak} hari</div></div></div></div>`).join('') || '<div class="item-meta">Belum ada habit.</div>'}
-        </div>
-      </div>`;
-  } else if (view === 'notes') {
-    box.innerHTML = `
-      <div class="card form-stack">
-        <input id="note-title" type="text" placeholder="Judul catatan..." />
-        <textarea id="note-body" rows="3" placeholder="Tulis catatan..."></textarea>
-        <button class="btn primary" style="align-self:flex-start;" type="button" onclick="addNote()">Simpan Catatan</button>
-      </div>
-      <div class="grid-2">${(state.notes || []).map((n) => `<div class="card"><h3 style="margin:0 0 6px;">${escapeHtml(n.title)}</h3><div class="item-meta" style="color:var(--text);white-space:pre-wrap;">${escapeHtml(n.body)}</div></div>`).join('')}</div>`;
-  } else if (view === 'google') {
-    const cid = state.settings?.googleClientId || DEFAULT_GOOGLE_CLIENT_ID;
-    box.innerHTML = `
-      <div class="grid-2">
-        <div class="card form-stack">
-          <h3 style="margin:0;">Google OAuth &amp; Drive</h3>
-          <div class="masked-box">
-            <span>${escapeHtml(showFullClientId ? cid : maskClientId(cid))}</span>
-            <button class="icon-btn" type="button" onclick="showFullClientId=!showFullClientId;renderContent();">${showFullClientId ? 'Samarkan' : 'Tampilkan'}</button>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn primary" type="button" onclick="loginGoogle()">Login / Ganti Akun</button>
-            <button class="btn" type="button" onclick="saveToGoogleDrive()">Simpan Drive</button>
-            <button class="btn" type="button" onclick="loadStateFromGoogleDrive().then(()=>renderContent())">Muat Drive</button>
-            <button class="btn" type="button" onclick="flushPendingCalendarSync()">Sync Antrean</button>
-          </div>
-          <details class="advanced">
-            <summary>Override Client ID</summary>
-            <div class="form-stack" style="margin-top:10px;">
-              <input id="inp-client-id" type="text" value="${escapeHtml(cid)}" />
-              <button class="btn" type="button" onclick="saveClientIdOverride()">Simpan Override</button>
-            </div>
-          </details>
-          <div class="item-meta"><a href="./privacy-policy.html" style="color:var(--accent);">Kebijakan Privasi</a></div>
-        </div>
-        <div class="card form-stack">
-          <h3 style="margin:0;">Backup JSON</h3>
-          <button class="btn" type="button" onclick="exportJSON()">Ekspor JSON</button>
-          <input type="file" accept="application/json" onchange="importJSON(this.files[0])" />
-        </div>
-      </div>`;
-  }
-
+  box.innerHTML = (VIEWS[currentView] || VIEWS.home)();
+  if (currentView === 'tasks') searchTasks(taskQuery);
   keep.forEach(([id, value, focused]) => {
     const el = document.getElementById(id);
     if (!el) return;

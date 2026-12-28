@@ -191,6 +191,8 @@ function toggleHabit(habitId) {
   normalizeState(state);
   habit.doneToday = !habit.doneToday;
   habit.lastDone = habit.doneToday ? localDate() : (habit.streak > 1 ? localDate(new Date(Date.now() - 864e5)) : '');
+  habit.history = (habit.history || []).filter((d) => d !== localDate()).slice(-30);
+  if (habit.doneToday) habit.history.push(localDate());
   habit.updatedAt = Date.now();
   habit.streak = Math.max(0, (habit.streak || 0) + (habit.doneToday ? 1 : -1));
   saveState();
