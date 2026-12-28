@@ -40,9 +40,10 @@ function renderSyncStatus() {
   if (!pill) return;
 
   if (activeSession?.mode === 'google') {
+    const token = googleAccessToken || globalThis.googleAccessToken || '';
     const tokenOk = typeof isGoogleTokenValid === 'function'
       ? isGoogleTokenValid()
-      : Boolean(googleAccessToken);
+      : Boolean(token);
     pill.textContent = tokenOk ? 'Terhubung' : 'Perlu Sync';
     pill.className = `pill ${tokenOk ? 'on' : 'warn'}`;
     return;
@@ -83,6 +84,23 @@ function getTaskTime(t) {
   return t.time || t.dueTime || '';
 }
 
+function normalizeDateInput(val) {
+  const clean = String(val || '').trim();
+  if (!clean) return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : null;
+}
+
+function normalizeTimeInput(val) {
+  const clean = String(val || '').trim();
+  if (!clean) return '';
+  const match = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 function openEditTaskModal(taskId) {
   const task = (state.tasks || []).find((t) => t.id === taskId);
   if (!task) return;
@@ -92,14 +110,15 @@ function openEditTaskModal(taskId) {
   const trimmed = title.trim();
   if (!trimmed) return showToast('Judul tidak boleh kosong');
 
-  const date = prompt('Tanggal (YYYY-MM-DD, kosongkan jika tanpa tanggal):', getTaskDate(task));
-  if (date === null) return;
+  const rawDate = prompt('Tanggal (YYYY-MM-DD, kosongkan jika tanpa tanggal):', getTaskDate(task));
+  if (rawDate === null) return;
+  const cleanDate = normalizeDateInput(rawDate);
+  if (cleanDate === null) return showToast('Format tanggal harus YYYY-MM-DD');
 
-  const time = prompt('Jam (HH:MM, kosongkan jika tanpa jam):', getTaskTime(task));
-  if (time === null) return;
-
-  const cleanDate = date.trim();
-  const cleanTime = time.trim();
+  const rawTime = prompt('Jam (HH:MM, kosongkan jika tanpa jam):', getTaskTime(task));
+  if (rawTime === null) return;
+  const cleanTime = normalizeTimeInput(rawTime);
+  if (cleanTime === null) return showToast('Format jam harus HH:MM');
 
   saveEditedReminder(taskId, {
     title: trimmed,
@@ -212,6 +231,7 @@ function renderContent() {
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn primary" type="button" onclick="loginGoogle()">Login / Ganti Akun</button>
             <button class="btn" type="button" onclick="saveToGoogleDrive()">Simpan Drive</button>
+            <button class="btn" type="button" onclick="loadStateFromGoogleDrive().then(()=>renderContent())">Muat Drive</button>
             <button class="btn" type="button" onclick="flushPendingCalendarSync()">Sync Antrean</button>
           </div>
           <details class="advanced">
