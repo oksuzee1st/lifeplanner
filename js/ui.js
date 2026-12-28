@@ -9,14 +9,8 @@ function showToast(msg) {
 
 function syncGateVisibility() {
   const active = activeSession?.mode === 'google' || activeSession?.mode === 'local';
-  const loginScreen = document.getElementById('login-screen');
-  const appShell = document.getElementById('app-shell');
-  if (loginScreen) {
-    loginScreen.classList.toggle('hidden', active);
-    loginScreen.style.display = active ? 'none' : '';
-    loginScreen.style.pointerEvents = active ? 'none' : '';
-  }
-  if (appShell) appShell.classList.toggle('hidden', !active);
+  document.getElementById('login-screen').classList.toggle('hidden', active);
+  document.getElementById('app-shell').classList.toggle('hidden', !active);
 }
 
 function renderSidebarAccount() {
@@ -38,19 +32,11 @@ function renderSidebarAccount() {
 function renderSyncStatus() {
   const pill = document.getElementById('sync-pill');
   if (!pill) return;
-
-  if (activeSession?.mode === 'google') {
-    const token = googleAccessToken || globalThis.googleAccessToken || '';
-    const tokenOk = typeof isGoogleTokenValid === 'function'
-      ? isGoogleTokenValid()
-      : Boolean(token);
-    pill.textContent = tokenOk ? 'Terhubung' : 'Perlu Sync';
-    pill.className = `pill ${tokenOk ? 'on' : 'warn'}`;
-    return;
-  }
-
-  pill.textContent = activeSession?.mode === 'local' ? 'Lokal' : 'Belum Aktif';
-  pill.className = 'pill off';
+  const [text, cls] = activeSession?.mode === 'google'
+    ? (isGoogleTokenValid() ? ['Terhubung', 'on'] : ['Perlu Sync', 'warn'])
+    : activeSession?.mode === 'local' ? ['Lokal', 'off'] : ['Belum Aktif', 'off'];
+  pill.textContent = text;
+  pill.className = `pill ${cls}`;
 }
 
 function buildDateOptions(selected = '') {
@@ -70,7 +56,7 @@ function buildTimeOptions(selected = '09:00') {
   for (let h = 0; h < 24; h++) {
     for (const m of ['00', '30']) {
       const val = `${String(h).padStart(2, '0')}:${m}`;
-      opts.push(`<option value="${val}" ${selected === val ? 'selected' : ''}>${val} WIB</option>`);
+      opts.push(`<option value="${val}" ${selected === val ? 'selected' : ''}>${val}</option>`);
     }
   }
   return opts.join('');
@@ -132,6 +118,16 @@ function openEditTaskModal(taskId) {
 function renderContent() {
   const box = document.getElementById('content');
   if (!box) return;
+  // Render ulang dari sync latar tidak boleh menghapus ketikan.
+  const keep = box.dataset.view === currentView
+    ? [...box.querySelectorAll('input[id]:not([type=checkbox]), textarea[id], select[id]')].map((e) => [e.id, e.value, e === document.activeElement])
+    : [];
+  box.dataset.view = currentView;
+  document.querySelectorAll('.nav-btn[data-view]').forEach((b) => {
+    const on = b.dataset.view === currentView;
+    b.classList.toggle('active', on);
+    if (on) document.getElementById('page-title').textContent = b.querySelector('.label').textContent;
+  });
 
   const view = typeof currentView !== 'undefined' ? currentView : (state.activeView || 'home');
 
@@ -144,11 +140,22 @@ function renderContent() {
         <div class="card"><div class="item-meta">Habit Selesai</div><div class="stat-num">${doneHabits}/${(state.habits || []).length}</div></div>
         <div class="card"><div class="item-meta">Catatan</div><div class="stat-num">${(state.notes || []).length}</div></div>
       </div>
+      <div class="card focus-card">
+        <div>
+          <div class="item-meta">Focus Timer 25 menit</div>
+          <div id="focus-time" class="focus-time" role="timer">${focusText()}</div>
+        </div>
+        <div class="item-actions">
+          <button class="btn primary" type="button" onclick="toggleFocus()">${focus.end ? 'Jeda' : 'Mulai Fokus'}</button>
+          <button class="btn" type="button" onclick="resetFocus()">Reset</button>
+          <button class="btn" type="button" onclick="copyDailySummary()">Salin Ringkasan</button>
+        </div>
+      </div>
       <div class="grid-2">
         <div class="card">
           <h3 style="margin:0 0 10px;">Tugas Prioritas</h3>
           <div class="list">
-            ${(state.tasks || []).slice(0, 5).map((t) => `<div class="item"><div class="item-left"><input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" /><span class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</span></div></div>`).join('') || '<div class="item-meta">Belum ada tugas.</div>'}
+            ${state.tasks.filter((t) => !t.done).sort((a, b) => (getTaskDate(a) || '9999').localeCompare(getTaskDate(b) || '9999')).slice(0, 5).map((t) => `<div class="item"><div class="item-left"><input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')" /><span class="item-title ${t.done ? 'done' : ''}">${escapeHtml(t.title)}</span></div></div>`).join('') || '<div class="item-meta">Belum ada tugas.</div>'}
           </div>
         </div>
         <div class="card">
@@ -174,8 +181,12 @@ function renderContent() {
           </label>
           ${pendingDeletes ? `<span class="item-meta">Antre hapus Calendar: ${pendingDeletes}</span>` : ''}
         </div>
+        <div class="filter-row" role="group" aria-label="Filter tugas">
+          ${[['all', 'Semua'], ['active', 'Aktif'], ['done', 'Selesai'], ['queue', 'Antre sync']].map(([k, label]) =>
+            `<button class="icon-btn ${taskFilter === k ? 'selected' : ''}" type="button" aria-pressed="${taskFilter === k}" onclick="setTaskFilter('${k}')">${label} (${state.tasks.filter(TASK_FILTERS[k]).length})</button>`).join('')}
+        </div>
         <div class="list">
-          ${(state.tasks || []).map((t) => {
+          ${state.tasks.filter(TASK_FILTERS[taskFilter]).map((t) => {
             const d = getTaskDate(t);
             const tm = getTaskTime(t);
             const syncLabel = t.calendarEventId
@@ -196,7 +207,7 @@ function renderContent() {
                 <button class="icon-btn" type="button" onclick="deleteReminder('${t.id}')">Hapus</button>
               </div>
             </div>`;
-          }).join('') || '<div class="item-meta">Belum ada tugas.</div>'}
+          }).join('') || '<div class="item-meta">Tidak ada tugas di daftar ini.</div>'}
         </div>
       </div>`;
   } else if (view === 'habits') {
@@ -244,9 +255,17 @@ function renderContent() {
           <div class="item-meta"><a href="./privacy-policy.html" style="color:var(--accent);">Kebijakan Privasi</a></div>
         </div>
         <div class="card form-stack">
-          <h3 style="margin:0;">Impor Backup JSON</h3>
+          <h3 style="margin:0;">Backup JSON</h3>
+          <button class="btn" type="button" onclick="exportJSON()">Ekspor JSON</button>
           <input type="file" accept="application/json" onchange="importJSON(this.files[0])" />
         </div>
       </div>`;
   }
+
+  keep.forEach(([id, value, focused]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = value;
+    if (focused) el.focus();
+  });
 }

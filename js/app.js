@@ -1,43 +1,29 @@
 function toggleSidebar(forceState) {
   const sidebar = document.getElementById('sidebar');
-  const backdrop = document.getElementById('backdrop');
-  if (!sidebar) return;
-
-  const nextOpen = typeof forceState === 'boolean'
-    ? forceState
-    : !sidebar.classList.contains('open');
-
-  sidebar.classList.toggle('open', nextOpen);
-  if (backdrop) backdrop.classList.toggle('open', nextOpen);
+  const mobile = window.matchMedia('(max-width: 820px)').matches;
+  if (!mobile) {
+    // Desktop: tombol menciutkan; ☰ membuka kembali.
+    sidebar.classList.toggle('collapsed', typeof forceState === 'boolean' ? !forceState : !sidebar.classList.contains('collapsed'));
+    return;
+  }
+  const open = typeof forceState === 'boolean' ? forceState : !sidebar.classList.contains('open');
+  sidebar.classList.toggle('open', open);
+  document.getElementById('backdrop').classList.toggle('open', open);
 }
 
 function switchView(viewName) {
   if (!viewName) return;
   currentView = viewName;
   state.activeView = viewName;
-  saveState();
-
-  document.querySelectorAll('.nav-item[data-view]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === viewName);
-  });
-
-  if (typeof renderContent === 'function') renderContent();
-  toggleSidebar(false);
+  saveState({ backup: false });
+  renderContent();
+  if (window.matchMedia('(max-width: 820px)').matches) toggleSidebar(false);
 }
 
-function syncGateVisibility() {
-  const active = activeSession?.mode === 'google' || activeSession?.mode === 'local';
-  const loginScreen = document.getElementById('login-screen');
-  const appShell = document.getElementById('app-shell');
-  if (loginScreen) {
-    loginScreen.classList.toggle('hidden', active);
-    loginScreen.style.display = active ? 'none' : '';
-    loginScreen.style.pointerEvents = active ? 'none' : '';
-  }
-  if (appShell) appShell.classList.toggle('hidden', !active);
-}
 
 function enterLocalMode() {
+  authEpoch++;
+  clearGoogleToken();
   const localKey = activeSession?.mode === 'local' && activeSession?.accountKey
     ? activeSession.accountKey
     : 'local_default';
@@ -46,7 +32,7 @@ function enterLocalMode() {
   saveSession(activeSession);
   if (typeof writeGoogleSessionMeta === 'function') writeGoogleSessionMeta(null);
 
-  state = loadStateForAccount(localKey);
+  state = normalizeState(loadStateForAccount(localKey));
   state.account = {
     ...(state.account || {}),
     name: state.account?.name || 'Mode Lokal',
@@ -61,13 +47,22 @@ function enterLocalMode() {
 }
 
 function logoutAccount() {
-  if (typeof clearGoogleToken === 'function') clearGoogleToken();
-  if (typeof writeGoogleSessionMeta === 'function') writeGoogleSessionMeta(null);
+  authEpoch++;
+  clearTimeout(driveTimer);
+  clearGoogleToken();
+  writeGoogleSessionMeta(null);
   activeSession = { mode: '', accountKey: '' };
   saveSession(activeSession);
+  state = makeEmptyState();
+  currentView = 'home';
+  setAuthStatusText('');
+  const btn = document.getElementById('auth-google-btn');
+  if (btn) btn.disabled = false;
+  interactiveAuthPromise = null;
   syncGateVisibility();
-  if (typeof renderSyncStatus === 'function') renderSyncStatus();
-  if (typeof showToast === 'function') showToast('Keluar dari sesi akun');
+  renderContent();
+  renderSyncStatus();
+  showToast('Keluar dari sesi akun');
 }
 
 function updateNetPill() {
@@ -102,7 +97,8 @@ async function addTask() {
     notes: '',
     done: false,
     calendarEventId: '',
-    pendingCalendarSync: false
+    pendingCalendarSync: false,
+    updatedAt: Date.now()
   };
 
   state.tasks = Array.isArray(state.tasks) ? state.tasks : [];
@@ -112,7 +108,7 @@ async function addTask() {
   if (titleEl) titleEl.value = '';
   if (typeof renderContent === 'function') renderContent();
 
-  if (state.settings?.autoSyncCalendar && activeSession?.mode === 'google') {
+  if (state.settings?.autoSyncCalendar && activeSession?.mode === 'google' && (date || time)) {
     await syncTaskToCalendar(task.id, true);
   }
 }
@@ -121,6 +117,7 @@ function toggleTask(taskId) {
   const task = (state.tasks || []).find((t) => t.id === taskId);
   if (!task) return;
   task.done = !task.done;
+  task.updatedAt = Date.now();
   saveState();
   if (typeof renderContent === 'function') renderContent();
 }
@@ -131,65 +128,43 @@ function toggleAutoCalendar(checked) {
   saveState();
 }
 
-function getReminderCollection() {
-  if (Array.isArray(state.reminders) && state.reminders.length) return state.reminders;
-  return state.tasks || [];
+function getReminderCollection(id) {
+  return state.reminders.some((r) => r.id === id) ? state.reminders : state.tasks;
 }
 
 async function saveEditedReminder(reminderId, updates = {}) {
-  const list = getReminderCollection();
-  const item = list.find((r) => r.id === reminderId);
+  const item = getReminderCollection(reminderId).find((r) => r.id === reminderId);
   if (!item) return false;
-
-  Object.assign(item, updates, { pendingCalendarSync: true });
+  Object.assign(item, updates, { updatedAt: Date.now() });
+  const needsCalendar = activeSession.mode === 'google' && (item.calendarEventId || item.pendingCalendarSync ||
+    (state.settings.autoSyncCalendar && (item.date || item.time)));
   saveState();
-  if (typeof renderContent === 'function') renderContent();
-
-  if (activeSession?.mode !== 'google') {
-    item.pendingCalendarSync = false;
-    saveState();
-    showToast('Pengingat diperbarui (lokal)');
+  renderContent();
+  if (!needsCalendar) {
+    showToast('Pengingat diperbarui');
     return true;
   }
-
   const ok = await upsertCalendarEventForItem(item, true);
-  if (ok) {
-    await saveToGoogleDrive({ silent: true });
-    showToast('Pengingat diperbarui & tersinkron ke Calendar');
-  }
+  if (ok) showToast('Pengingat diperbarui & tersinkron ke Calendar');
   return ok;
 }
 
 async function deleteReminder(reminderId) {
-  const list = getReminderCollection();
+  const list = getReminderCollection(reminderId);
   const idx = list.findIndex((r) => r.id === reminderId);
-  if (idx === -1) return false;
-
+  if (idx === -1 || !confirm(`Hapus "${list[idx].title}"?`)) return false;
   const [removed] = list.splice(idx, 1);
+  state.deletedIds[removed.id] = Date.now();
+  const eventId = removed.calendarEventId || (removed.pendingCalendarSync ? calendarIdFor(removed) : '');
+  // Antre dulu (tahan refresh/offline), baru coba kirim.
+  if (eventId) queueCalendarDelete(eventId);
   saveState();
-  if (typeof renderContent === 'function') renderContent();
-
-  const eventId = removed?.calendarEventId;
-  if (!eventId || activeSession?.mode !== 'google') {
-    showToast('Pengingat dihapus');
-    return true;
+  renderContent();
+  if (eventId && activeSession.mode === 'google' && navigator.onLine) {
+    if (await ensureGoogleAccessToken({ interactive: true })) await flushPendingCalendarSync();
   }
-
-  try {
-    const ok = await deleteCalendarEventById(eventId, true);
-    if (!ok) {
-      queueCalendarDelete(eventId);
-      showToast('Dihapus lokal; hapus Calendar antre');
-      return false;
-    }
-    await saveToGoogleDrive({ silent: true });
-    showToast('Pengingat & event Calendar dihapus');
-    return true;
-  } catch (err) {
-    queueCalendarDelete(eventId);
-    showToast(`Hapus Calendar antre: ${err.message}`);
-    return false;
-  }
+  showToast(state.pendingCalendarDeletes.includes(eventId) ? 'Dihapus lokal; hapus Calendar antre' : 'Pengingat dihapus');
+  return true;
 }
 
 function addHabit() {
@@ -202,7 +177,8 @@ function addHabit() {
     id: makeId('habit'),
     title,
     doneToday: false,
-    streak: 0
+    streak: 0,
+    updatedAt: Date.now()
   });
   saveState();
   if (el) el.value = '';
@@ -212,7 +188,10 @@ function addHabit() {
 function toggleHabit(habitId) {
   const habit = (state.habits || []).find((h) => h.id === habitId);
   if (!habit) return;
+  normalizeState(state);
   habit.doneToday = !habit.doneToday;
+  habit.lastDone = habit.doneToday ? localDate() : (habit.streak > 1 ? localDate(new Date(Date.now() - 864e5)) : '');
+  habit.updatedAt = Date.now();
   habit.streak = Math.max(0, (habit.streak || 0) + (habit.doneToday ? 1 : -1));
   saveState();
   if (typeof renderContent === 'function') renderContent();
@@ -229,7 +208,8 @@ function addNote() {
   state.notes.unshift({
     id: makeId('note'),
     title: title || 'Catatan Tanpa Judul',
-    body
+    body,
+    updatedAt: Date.now()
   });
   saveState();
   if (titleEl) titleEl.value = '';
@@ -253,22 +233,16 @@ function importJSON(file) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const imported = JSON.parse(String(reader.result || '{}'));
-      if (!imported || typeof imported !== 'object') throw new Error('Format JSON tidak valid');
-
-      const preservedId = state.settings?.googleClientId || DEFAULT_GOOGLE_CLIENT_ID;
-      state = {
-        ...createDefaultState(),
-        ...imported,
-        account: { ...(state.account || {}), ...(imported.account || {}) },
-        settings: {
-          ...(state.settings || {}),
-          ...(imported.settings || {}),
-          googleClientId: imported.settings?.googleClientId || preservedId
-        }
-      };
+      const data = JSON.parse(String(reader.result));
+      if (!data || !COLLECTIONS.some((k) => Array.isArray(data[k]))) throw new Error('bukan backup Life Planner');
+      // Gabungkan: akun dan pengaturan aktif tidak ditimpa; item di file dihidupkan lagi.
+      COLLECTIONS.flatMap((k) => data[k] || []).forEach((x) => {
+        delete state.deletedIds[x.id];
+        x.updatedAt = Date.now();
+      });
+      mergeRemoteState({ ...data, deletedIds: {}, pendingCalendarDeletes: [] });
       saveState();
-      if (typeof renderContent === 'function') renderContent();
+      renderContent();
       showToast('Backup JSON berhasil diimpor');
     } catch (err) {
       showToast(`Impor gagal: ${err.message}`);
@@ -279,44 +253,45 @@ function importJSON(file) {
 
 function safeBoot() {
   try {
+    applyTheme();
     activeSession = loadSession();
-    const meta = typeof readGoogleSessionMeta === 'function' ? readGoogleSessionMeta() : null;
-
-    if (!activeSession?.mode && meta?.accountKey) {
+    const meta = readGoogleSessionMeta();
+    if (!activeSession.mode && meta?.accountKey) {
       activeSession = { mode: 'google', accountKey: meta.accountKey };
       saveSession(activeSession);
     }
-
-    state = activeSession?.mode
-      ? loadStateForAccount(activeSession.accountKey || 'local_default')
-      : createDefaultState();
-
-    state.pendingCalendarDeletes = Array.isArray(state.pendingCalendarDeletes)
-      ? state.pendingCalendarDeletes
-      : [];
-
-    if (activeSession?.mode === 'google' && typeof hydrateGoogleAccountFromCache === 'function') {
+    state = activeSession.mode ? normalizeState(loadStateForAccount(activeSession.accountKey || 'local_default')) : createDefaultState();
+    if (activeSession.mode === 'google') {
       hydrateGoogleAccountFromCache();
+      restoreGoogleToken();
     }
-
-    currentView = state.activeView || currentView || 'home';
+    currentView = state.activeView || 'home';
     syncGateVisibility();
-    if (typeof renderSidebarAccount === 'function') renderSidebarAccount();
-    if (typeof renderSyncStatus === 'function') renderSyncStatus();
+    renderSidebarAccount();
+    renderSyncStatus();
     updateNetPill();
-    if (typeof renderContent === 'function') renderContent();
+    renderContent();
   } catch (err) {
     console.error('Boot error:', err);
     syncGateVisibility();
   }
 
-  if (typeof bindGoogleSessionLifecycle === 'function') {
-    bindGoogleSessionLifecycle();
+  bindGoogleSessionLifecycle();
+  if (activeSession.mode === 'google') {
+    if (isGoogleTokenValid()) saveToGoogleDrive({ silent: true }).then(() => flushPendingCalendarSync());
+    else trySilentGoogleAuth();
   }
 
-  if (activeSession?.mode === 'google' && typeof trySilentGoogleAuth === 'function') {
-    trySilentGoogleAuth();
-  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.target.id === 'task-title') addTask();
+    if (e.target.id === 'habit-title') addHabit();
+  });
+  // Sign Out atau ganti akun di tab lain: muat ulang agar tidak menimpa data.
+  window.addEventListener('storage', (e) => { if (e.key === SESSION_KEY) location.reload(); });
+  tick();
+  setInterval(tick, 1000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW:', e));
 }
 
 window.addEventListener('online', updateNetPill);

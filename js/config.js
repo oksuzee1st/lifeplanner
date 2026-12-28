@@ -4,7 +4,8 @@ const DRIVE_FILE_NAME = 'life-planner-backup.json';
 const SCOPES = 'openid profile email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
 const DEFAULT_GOOGLE_CLIENT_ID = '132248388096-9epm5pr9fils53dkj84dul7q9vrpf9kn.apps.googleusercontent.com';
 
-const firedReminderKeys = new Set();
+const FIRED_KEY = 'lp_fired_reminders_v1';
+const firedReminderKeys = new Set((() => { try { return JSON.parse(localStorage.getItem(FIRED_KEY)) || []; } catch { return []; } })());
 let currentView = 'home';
 let showFullClientId = false;
 
@@ -48,7 +49,8 @@ function makeEmptyState(account = {}) {
     reminders: [],
     habits: [],
     notes: [],
-    pendingCalendarDeletes: []
+    pendingCalendarDeletes: [],
+    deletedIds: {}
   };
 }
 
@@ -64,6 +66,7 @@ function loadStateForAccount(accountKey) {
     return {
       ...base,
       ...raw,
+      deletedIds: raw.deletedIds || {},
       account: { ...base.account, ...(raw.account || {}) },
       settings: {
         ...base.settings,
@@ -87,13 +90,44 @@ function loadStateForAccount(accountKey) {
   }
 }
 
-let activeSession = loadSession();
-let state = loadStateForAccount(activeSession.accountKey);
+const COLLECTIONS = ['tasks', 'reminders', 'habits', 'notes'];
 
-function saveState() {
-  localStorage.setItem(`${STORAGE_PREFIX}${activeSession.accountKey || 'guest'}`, JSON.stringify(state));
+function localDate(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// ID disaring karena dipakai di atribut onclick; habit direset tiap ganti hari.
+function normalizeState(s) {
+  const today = localDate();
+  const yesterday = localDate(new Date(Date.now() - 864e5));
+  COLLECTIONS.forEach((k) => {
+    s[k] = (Array.isArray(s[k]) ? s[k] : []).filter(Boolean);
+    s[k].forEach((x, i) => { x.id = String(x.id || `${k}_${i}_${Date.now()}`).replace(/[^\w-]/g, ''); });
+  });
+  s.habits.forEach((h) => {
+    if (h.doneToday && !h.lastDone) h.lastDone = today;
+    h.doneToday = h.lastDone === today;
+    if (h.lastDone && h.lastDone !== today && h.lastDone !== yesterday) h.streak = 0;
+  });
+  s.deletedIds = s.deletedIds || {};
+  s.pendingCalendarDeletes = Array.from(new Set(s.pendingCalendarDeletes || []));
+  return s;
+}
+
+let activeSession = loadSession();
+let state = normalizeState(loadStateForAccount(activeSession.accountKey));
+
+function saveState({ backup = true } = {}) {
+  if (!activeSession.mode) return; // setelah Sign Out tidak ada yang ditulis
+  try {
+    localStorage.setItem(`${STORAGE_PREFIX}${activeSession.accountKey || 'guest'}`, JSON.stringify(state));
+  } catch {
+    if (typeof showToast === 'function') showToast('Penyimpanan browser penuh. Ekspor JSON sekarang.');
+  }
   if (typeof renderSidebarAccount === 'function') renderSidebarAccount();
   if (typeof renderSyncStatus === 'function') renderSyncStatus();
+  if (backup && typeof scheduleDriveBackup === 'function') scheduleDriveBackup();
 }
 
 function escapeHtml(str) {
