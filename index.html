@@ -128,7 +128,7 @@
       <p>Jika masuk dengan Google, Life Planner akan:</p>
       <ul>
         <li>membaca nama, email, dan foto profil Anda;</li>
-        <li>membuat dan memperbarui file backup milik aplikasi ini di Google Drive;</li>
+        <li>menyimpan file backup dan foto kegiatan Anda lewat aplikasi ini di Google Drive;</li>
         <li>membuat, mengubah, dan menghapus acara Google Calendar untuk tugas Anda.</li>
       </ul>
       <p>Data tersimpan di browser ini dan akun Google Anda. Selengkapnya di <a href="./privacy-policy.html" target="_blank" rel="noopener">Kebijakan Privasi</a>.</p>
@@ -137,6 +137,10 @@
         <button class="btn primary" type="button" onclick="acceptConsent()">Setuju dan lanjutkan</button>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="photo-dialog" onclick="this.close()">
+    <img id="photo-full" alt="Foto kegiatan, ketuk untuk menutup" />
   </dialog>
 
   <div role="status" id="toast" ></div>

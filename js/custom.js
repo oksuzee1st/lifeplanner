@@ -76,7 +76,7 @@ VIEWS.look = () => {
   const look = readLook();
   const row = (title, text, control) => `<div class="row"><div class="grow"><div class="title">${title}</div><div class="meta">${text}</div></div>${control}</div>`;
   const color = (key, label, fallback) => row(label, look[key] || 'Bawaan',
-    `<input type="color" aria-label="${label}" value="${look[key] || fallback}" oninput="setLook('${key}', this.value)" />`);
+    `<input type="color" aria-label="${label}" value="${look[key] || fallback}" oninput="setLook('${key}', this.value)" onchange="renderContent()" />`);
   const range = (key, label, min, max, fallback, text) => row(label, text,
     `<input type="range" aria-label="${label}" min="${min}" max="${max}" value="${look[key] ?? fallback}" oninput="setLook('${key}', Number(this.value))" />`);
   return `${panel('Warna', color('accent', 'Tombol dan aksen', '#43c7ab') + color('side', 'Background sidebar', '#101113') + color('page', 'Background halaman', '#101113'))}
@@ -115,14 +115,119 @@ function stepGoal(id, step) {
   renderContent();
 }
 
-function addJournal() {
+// Foto disimpan di IndexedDB (localStorage terlalu kecil) dan disalin ke Drive.
+let pickedPhoto = null;
+const photoUrls = new Map();
+
+function photoDB(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('lp_photos', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('p');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('p', mode);
+      const req = action(tx.objectStore('p'));
+      tx.oncomplete = () => { open.result.close(); resolve(req.result); };
+      tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+
+function pickPhoto(file) {
+  pickedPhoto = file || null;
+  const label = document.getElementById('photo-label');
+  if (label) label.textContent = pickedPhoto ? pickedPhoto.name : 'Tambah foto';
+}
+
+async function shrinkPhoto(file) {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('gagal'))), 'image/jpeg', 0.75));
+}
+
+async function addJournal() {
   const input = document.getElementById('journal-title');
   const title = input.value.trim();
-  if (!title) return showToast('Cerita journey belum diisi');
-  state.journal.unshift({ id: makeId('journal'), title, date: localDate(), updatedAt: Date.now() });
+  const file = pickedPhoto;
+  if (!title && !file) return showToast('Tulis cerita atau pilih foto');
+  const id = makeId('journal');
+  if (file) {
+    try {
+      const blob = await shrinkPhoto(file);
+      await photoDB('readwrite', (store) => store.put(blob, id));
+    } catch {
+      return showToast('Foto tidak bisa disimpan. Coba gambar JPG atau PNG.');
+    }
+  }
+  state.journal.unshift({ id, title: title || 'Foto kegiatan', date: localDate(), hasPhoto: Boolean(file), updatedAt: Date.now() });
+  pickedPhoto = null;
   input.value = '';
   saveState();
   renderContent();
+}
+
+async function hydratePhotos() {
+  for (const img of document.querySelectorAll('img[data-photo]')) {
+    const item = state.journal.find((j) => j.id === img.dataset.photo);
+    if (!item) continue;
+    try {
+      if (!photoUrls.has(item.id)) {
+        let blob = await photoDB('readonly', (store) => store.get(item.id));
+        if (!blob && item.photoDriveId && isGoogleTokenValid() && navigator.onLine) {
+          const res = await googleFetchWithAuth(`${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(item.photoDriveId)}?alt=media`, {}, { interactive: false });
+          if (res.ok) {
+            blob = await res.blob();
+            await photoDB('readwrite', (store) => store.put(blob, item.id));
+          }
+        }
+        if (!blob) { img.alt = 'Foto belum ada di perangkat ini. Sync dari Drive.'; continue; }
+        photoUrls.set(item.id, URL.createObjectURL(blob));
+      }
+      img.src = photoUrls.get(item.id);
+    } catch { img.alt = 'Foto tidak bisa dibuka'; }
+  }
+}
+
+// Dipanggil saat backup Drive berjalan, sebelum file JSON ditulis.
+async function syncPhotos() {
+  for (const item of state.journal.filter((j) => j.hasPhoto && !j.photoDriveId)) {
+    const blob = await photoDB('readonly', (store) => store.get(item.id)).catch(() => null);
+    if (!blob) continue;
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify({ name: `life-planner-photo-${item.id}.jpg` })], { type: 'application/json' }));
+    form.append('file', blob);
+    const res = await googleFetchWithAuth(`${GOOGLE_DRIVE_UPLOAD_URL}?uploadType=multipart`, { method: 'POST', body: form }, { interactive: false });
+    if (!res.ok) throw new Error(`Foto HTTP ${res.status}`);
+    item.photoDriveId = (await res.json()).id;
+    item.updatedAt = Date.now();
+    saveState({ backup: false });
+  }
+  for (const fileId of [...(state.pendingPhotoDeletes || [])]) {
+    const res = await googleFetchWithAuth(`${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(fileId)}`, { method: 'DELETE' }, { interactive: false });
+    if (res.ok || res.status === 404) {
+      state.pendingPhotoDeletes = state.pendingPhotoDeletes.filter((x) => x !== fileId);
+      saveState({ backup: false });
+    }
+  }
+}
+
+function removeJournal(id) {
+  const item = state.journal.find((j) => j.id === id);
+  removeEntry('journal', id);
+  if (!item || state.journal.some((j) => j.id === id)) return;
+  if (item.photoDriveId) state.pendingPhotoDeletes = [...(state.pendingPhotoDeletes || []), item.photoDriveId];
+  photoDB('readwrite', (store) => store.delete(id)).catch(() => {});
+  saveState();
+}
+
+function viewPhoto(img) {
+  if (!img.getAttribute('src')) return;
+  document.getElementById('photo-full').src = img.src;
+  document.getElementById('photo-dialog').showModal();
 }
 
 function goalRow(g) {
@@ -141,14 +246,16 @@ VIEWS.goals = () => {
   const active = state.goals.filter((g) => !g.achievedAt);
   const done = state.goals.filter((g) => g.achievedAt);
   const journey = [...state.journal].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  setTimeout(hydratePhotos);
   return `<div class="quick-add"><input id="goal-title" type="text" placeholder="Target, misalnya Baca 12 buku" aria-label="Nama target" />
-      <input id="goal-target" type="number" min="1" placeholder="Jumlah" aria-label="Jumlah target" />
       <input id="goal-date" type="date" aria-label="Tenggat" />
+      <input id="goal-target" type="number" min="1" placeholder="Jumlah" aria-label="Jumlah target" />
       <button class="btn primary" type="button" onclick="addGoal()">Tambah target</button></div>
     ${panel('Sedang dikejar', active.map(goalRow).join('') || empty('Belum ada target aktif.'))}
     ${panel('Tercapai', done.map(goalRow).join('') || empty('Target yang selesai akan muncul di sini.'))}
-    ${panel('Journey', `<div class="quick-add two"><input id="journal-title" type="text" placeholder="Apa kemajuan hari ini?" aria-label="Catatan journey" />
-      <button class="btn" type="button" onclick="addJournal()">Catat</button></div>
-      <ol class="timeline">${journey.map((j) => `<li><span class="meta">${escapeHtml(j.date)}</span><span class="grow">${escapeHtml(j.title)}</span>
-        <button class="btn ghost danger" type="button" onclick="removeEntry('journal','${escapeHtml(j.id)}')">Hapus</button></li>`).join('')}</ol>`)}`;
+    ${panel('Journey', `<div class="quick-add journal"><input id="journal-title" type="text" placeholder="Apa kemajuan hari ini?" aria-label="Catatan journey" />
+      <label class="btn"><span id="photo-label">${pickedPhoto ? escapeHtml(pickedPhoto.name) : 'Tambah foto'}</span><input class="sr" type="file" accept="image/*" onchange="pickPhoto(this.files[0])" /></label>
+      <button class="btn primary" type="button" onclick="addJournal()">Catat</button></div>
+      <ol class="timeline">${journey.map((j) => `<li><span class="meta">${escapeHtml(j.date)}</span><div class="grow">${escapeHtml(j.title)}${j.hasPhoto ? `<img class="shot" data-photo="${escapeHtml(j.id)}" alt="${escapeHtml(j.title)}" tabindex="0" onclick="viewPhoto(this)" onkeydown="if(event.key==='Enter')viewPhoto(this)" />` : ''}</div>
+        <button class="btn ghost danger" type="button" onclick="removeJournal('${escapeHtml(j.id)}')">Hapus</button></li>`).join('')}</ol>`)}`;
 };

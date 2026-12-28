@@ -439,6 +439,7 @@ function saveToGoogleDrive({ silent = false } = {}) {
       await ready;
       if (!isGoogleTokenValid()) return false;
       await pullDrive(); // gagal membaca = batal menulis
+      await syncPhotos().catch((e) => { if (!silent) showToast(e.message); }); // data teks tetap dicadangkan
       const owner = state;
       const upload = (fileId) => {
         const form = new FormData();
