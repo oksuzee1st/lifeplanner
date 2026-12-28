@@ -1,4 +1,4 @@
-const CACHE_NAME = 'life-planner-v4';
+const CACHE_NAME = 'life-planner-v4.1';
 const BASE_URL = self.registration ? self.registration.scope : self.location.href;
 const toUrl = (path) => new URL(path, BASE_URL).toString();
 
@@ -10,6 +10,7 @@ const APP_SHELL = [
   toUrl('./icons/icon-192.png'),
   toUrl('./icons/icon-512.png'),
   toUrl('./icons/apple-touch-icon.png')
+  toUrl('./styles.css')
 ];
 
 self.addEventListener('install', (event) => {
