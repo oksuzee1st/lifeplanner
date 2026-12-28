@@ -11,6 +11,7 @@ function syncGateVisibility() {
   const active = activeSession?.mode === 'google' || activeSession?.mode === 'local';
   document.getElementById('login-screen').classList.toggle('hidden', active);
   document.getElementById('app-shell').classList.toggle('hidden', !active);
+  document.body.classList.toggle('signed-in', active);
 }
 
 function renderSidebarAccount() {
@@ -35,6 +36,8 @@ function renderSyncStatus() {
   const [text, cls] = activeSession?.mode === 'google'
     ? (isGoogleTokenValid() ? ['Terhubung', 'on'] : ['Perlu Sync', 'warn'])
     : activeSession?.mode === 'local' ? ['Lokal', 'off'] : ['Belum Aktif', 'off'];
+  const top = document.getElementById('top-sync');
+  if (top) { top.textContent = activeSession?.mode === 'google' ? (isGoogleTokenValid() ? 'Tersinkron' : 'Ketuk untuk sync') : 'Masuk & sync'; top.classList.toggle('warn', cls === 'warn'); }
   pill.textContent = text;
   pill.className = `pill ${cls}`;
 }
@@ -139,9 +142,9 @@ const VIEWS = {
   home() {
     const open = state.tasks.filter((t) => !t.done);
     const now = open.filter((t) => getTaskDate(t) && getTaskDate(t) <= localDate());
-    const list = now.length ? now : open.slice(0, 5);
+    const list = now.length ? now.sort((a, b) => `${getTaskDate(a)} ${getTaskTime(a)}`.localeCompare(`${getTaskDate(b)} ${getTaskTime(b)}`)) : open.slice(0, 5);
     const done = state.habits.filter((h) => h.doneToday).length;
-    return `<div class="hero"><h1>${new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+    return `<div class="hero"><span class="hello">Halo, ${escapeHtml(state.account?.name || 'kamu')}</span><h2 class="big">Ada <b>${now.length} tugas</b><br>untuk hari ini</h2><h1>${new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p>${open.length} tugas aktif, ${done} dari ${state.habits.length} habit selesai</p></div>
       ${quickAdd()}
       <div class="columns">
@@ -209,6 +212,7 @@ function renderContent() {
 
   box.innerHTML = (VIEWS[currentView] || VIEWS.home)();
   if (currentView === 'tasks') searchTasks(taskQuery);
+  afterRender();
   keep.forEach(([id, value, focused]) => {
     const el = document.getElementById(id);
     if (!el) return;

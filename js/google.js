@@ -381,6 +381,7 @@ function mergeRemoteState(remote) {
     state[key] = [...byId.values()].filter((x) => !deletedIds[x.id]);
   });
   state.deletedIds = deletedIds;
+  if ((remote.look?.updatedAt || 0) > (state.look?.updatedAt || 0)) state.look = remote.look;
   state.pendingCalendarDeletes = [...state.pendingCalendarDeletes, ...(remote.pendingCalendarDeletes || [])];
   normalizeState(state);
 }

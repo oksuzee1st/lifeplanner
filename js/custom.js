@@ -1,7 +1,25 @@
 // Tampilan (disimpan per perangkat) dan halaman Target & Journey.
 const UI_KEY = 'lp_ui_v1';
 const BG_KEY = 'lp_bg_v1';
-const readLook = () => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } };
+const COLOR_KEYS = ['accent', 'side', 'page'];
+const readLocalLook = () => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } };
+const readLook = () => {
+  const local = readLocalLook();
+  COLOR_KEYS.forEach((k) => delete local[k]);
+  return { ...local, ...(typeof state === 'object' ? state.look : null) };
+};
+function setColor(key, value) {
+  state.look = { ...state.look, updatedAt: Date.now() };
+  if (value) state.look[key] = value; else delete state.look[key];
+  saveState();
+}
+function migrateLook() {
+  const local = readLocalLook();
+  if (!activeSession.mode || state.look || !COLOR_KEYS.some((k) => local[k])) return;
+  COLOR_KEYS.filter((k) => local[k]).forEach((k) => setColor(k, local[k]));
+  COLOR_KEYS.forEach((k) => delete local[k]);
+  localStorage.setItem(UI_KEY, JSON.stringify(local));
+}
 const isLight = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return r * 0.299 + g * 0.587 + b * 0.114 > 150;
@@ -36,15 +54,20 @@ function applyLook() {
 }
 
 function setLook(key, value) {
-  const look = readLook();
-  if (value === '') delete look[key]; else look[key] = value;
-  localStorage.setItem(UI_KEY, JSON.stringify(look));
+  if (COLOR_KEYS.includes(key)) setColor(key, value);
+  else {
+    const local = readLocalLook();
+    if (value === '') delete local[key]; else local[key] = value;
+    localStorage.setItem(UI_KEY, JSON.stringify(local));
+  }
   applyTheme();
 }
 
 function resetLook() {
   localStorage.removeItem(UI_KEY);
   localStorage.removeItem(BG_KEY);
+  state.look = { updatedAt: Date.now() };
+  saveState();
   applyTheme();
   renderContent();
 }
