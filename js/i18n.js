@@ -215,7 +215,7 @@ Bahasa~Language
 Cabut akses Google? Data di perangkat ini dan di Drive tidak dihapus.~Revoke Google access? Data on this device and in Drive is kept.`.split('\n').map((l) => l.split('~')));
 
 const RULES = [
-  [/^Halo, kamu$/, 'Hello there'], [/^Halo, (.*)/, 'Hello, $1'], [/^Ada$/, 'You have'], [/^(\d+) tugas$/, '$1 tasks'],
+  [/^Halo, kamu$/, 'Hello there'], [/^Halo, Pengguna Lokal$/, 'Hello there'], [/^Halo, (.*)/, 'Hello, $1'], [/^Ada$/, 'You have'], [/^(\d+) tugas$/, '$1 tasks'],
   [/^(\d+) tugas aktif, (\d+) dari (\d+) habit selesai$/, '$1 active tasks, $2 of $3 habits done'],
   [/^(\d+) hari beruntun$/, '$1-day streak'], [/^Terlambat, (.*)/, 'Overdue, $1'], [/^Terakhir: belum pernah$/, 'Last: never'], [/^Terakhir: (.*)/, 'Last: $1'],
   [/^(\d+) perubahan menunggu$/, '$1 changes waiting'], [/^(\d+) dari (\d+) \((\d+%)\)(.*)/, '$1 of $2 ($3)$4'],
