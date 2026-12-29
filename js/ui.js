@@ -87,7 +87,7 @@ function dueLabel(t) {
   const date = getTaskDate(t);
   const time = getTaskTime(t);
   const day = !date ? '' : date === localDate() ? 'Hari ini'
-    : new Date(`${date}T00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    : new Date(`${date}T00:00`).toLocaleDateString(window.LOCALE, { day: 'numeric', month: 'short' });
   return [day, time].filter(Boolean).join(', ');
 }
 
@@ -144,7 +144,7 @@ const VIEWS = {
     const now = open.filter((t) => getTaskDate(t) && getTaskDate(t) <= localDate());
     const list = now.length ? now.sort((a, b) => `${getTaskDate(a)} ${getTaskTime(a)}`.localeCompare(`${getTaskDate(b)} ${getTaskTime(b)}`)) : open.slice(0, 5);
     const done = state.habits.filter((h) => h.doneToday).length;
-    return `<div class="hero"><span class="hello">Halo, ${escapeHtml(state.account?.name || 'kamu')}</span><h2 class="big">Ada <b>${now.length} tugas</b><br>untuk hari ini</h2><h1>${new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+    return `<div class="hero"><span class="hello">Halo, ${escapeHtml(state.account?.name || 'kamu')}</span><h2 class="big">Ada <b>${now.length} tugas</b><br>untuk hari ini</h2><h1>${new Date().toLocaleDateString(window.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p>${open.length} tugas aktif, ${done} dari ${state.habits.length} habit selesai</p></div>
       ${quickAdd()}
       <div class="columns">

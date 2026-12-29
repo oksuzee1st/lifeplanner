@@ -4,8 +4,7 @@ const WL_TEXT = {
   en: { skip: 'Skip', head: 'Plan your day, live it calmly.', google: 'Continue with Google', guest: 'Continue as Guest / Offline', terms: 'Terms', privacy: 'Privacy Policy' }
 };
 function wlLang(next) {
-  const lang = next || (localStorage.getItem('lp_lang') === 'en' ? 'id' : 'en');
-  localStorage.setItem('lp_lang', lang);
+  const lang = next || LANG;
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = WL_TEXT[lang][el.dataset.t]; });
   document.getElementById('wl-lang').textContent = lang === 'id' ? 'EN' : 'ID';
 }
@@ -90,5 +89,5 @@ const baseSave = saveState;
 saveState = function (o) { baseSave(o); if (activeSession.mode) publishSummary(); };
 
 captureReturnTo();
-window.addEventListener('DOMContentLoaded', () => { wlLang(localStorage.getItem('lp_lang') || 'id'); syncGateVisibility(); resumeCheckpoint(); publishSummary(); });
+window.addEventListener('DOMContentLoaded', () => { wlLang(LANG); syncGateVisibility(); resumeCheckpoint(); publishSummary(); });
 window.addEventListener('hashchange', () => { captureReturnTo(); resumeCheckpoint(); });

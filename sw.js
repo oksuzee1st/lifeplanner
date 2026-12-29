@@ -1,10 +1,10 @@
 // sw.js
 const CACHE_PREFIX = 'life-planner-';
-const CACHE_NAME = `${CACHE_PREFIX}v28`;
+const CACHE_NAME = `${CACHE_PREFIX}v29`;
 const toUrl = (p) => new URL(p, self.registration.scope).toString();
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './privacy-policy.html',
-  './js/config.js', './js/google.js', './js/ui.js', './js/features.js', './js/custom.js', './js/mobile.js', './js/finance.js', './js/app.js', './js/album.js', './js/welcome.js', './terms.html',
+  './js/config.js', './js/google.js', './js/ui.js', './js/features.js', './js/custom.js', './js/mobile.js', './js/finance.js', './js/app.js', './js/i18n.js', './js/album.js', './js/welcome.js', './terms.html',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ].map(toUrl);
 

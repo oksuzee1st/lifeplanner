@@ -301,3 +301,8 @@ button.tile { cursor:pointer; }
 .tile.s { background:#767b73; } .tile.k { background:#8f7a5a; } .tile.d { background:#231708; }
 #story-dialog { width:min(520px, calc(100vw - 24px)); max-height:90dvh; box-sizing:border-box; }
 #story-dialog img { width:100%; max-height:50dvh; object-fit:contain; }
+
+/* Slider & warna: kontrol tidak menimpa teks; blur dimatikan saat digeser agar lapisan tidak bertumpuk */
+.row > .grow { min-width:0; }
+input[type=range] { flex:0 1 min(220px,40vw); touch-action:pan-y; }
+body.adjusting * { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; transition:none !important; }

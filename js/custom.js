@@ -136,9 +136,9 @@ VIEWS.look = () => {
   const look = readLook();
   const row = (title, text, control) => `<div class="row"><div class="grow"><div class="title">${title}</div><div class="meta">${text}</div></div>${control}</div>`;
   const color = (key, label, fallback) => row(label, look[key] || 'Bawaan',
-    `<input type="color" aria-label="${label}" value="${look[key] || fallback}" oninput="setLook('${key}', this.value)" onchange="renderContent()" />`);
+    `<input type="color" aria-label="${label}" value="${look[key] || fallback}" oninput="previewColor('${key}', this.value)" onchange="setLook('${key}', this.value); renderContent()" />`);
   const range = (key, label, min, max, fallback, text) => row(label, text,
-    `<input type="range" aria-label="${label}" min="${min}" max="${max}" value="${look[key] ?? fallback}" oninput="setLook('${key}', Number(this.value))" />`);
+    `<input type="range" aria-label="${label}" min="${min}" max="${max}" value="${look[key] ?? fallback}" ${key === 'dim' ? 'oninput' : 'onchange'}="setLook('${key}', Number(this.value))" />`);
   return `${panel('Warna', color('accent', 'Tombol dan aksen', '#43c7ab') + color('side', 'Warna kaca menu', '#101113') + color('page', 'Background halaman', '#101113'))}
     ${panel('Gambar latar', row('Foto sendiri', 'Tersimpan di perangkat ini saja',
       `<div class="actions"><label class="btn">Pilih gambar<input class="sr" type="file" accept="image/*" onchange="setBackground(this.files[0])" /></label>

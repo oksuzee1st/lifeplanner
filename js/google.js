@@ -439,7 +439,7 @@ function saveToGoogleDrive({ silent = false } = {}) {
       const data = await res.json();
       if (owner !== state) return false;
       state.settings.driveFileId = data.id || state.settings.driveFileId;
-      state.settings.lastSync = new Date().toLocaleString('id-ID');
+      state.settings.lastSync = new Date().toLocaleString(window.LOCALE);
       saveState({ backup: false });
       if (!silent) showToast('Backup tersimpan ke Google Drive');
       return true;

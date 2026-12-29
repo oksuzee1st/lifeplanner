@@ -20,12 +20,12 @@ VIEWS.calendar = () => {
     const d = new Date(`${date}T00:00`);
     const busy = state.tasks.some((t) => !t.done && getTaskDate(t) === date);
     return `<button type="button" class="${date === calDate ? 'selected' : ''}" aria-pressed="${date === calDate}" onclick="pickDay('${date}')">
-      <b>${d.getDate()}</b><span>${d.toLocaleDateString('id-ID', { weekday: 'short' })}</span><i class="${busy ? 'busy' : ''}"></i></button>`;
+      <b>${d.getDate()}</b><span>${d.toLocaleDateString(window.LOCALE, { weekday: 'short' })}</span><i class="${busy ? 'busy' : ''}"></i></button>`;
   }).join('');
   const list = state.tasks.filter((t) => getTaskDate(t) === calDate)
     .sort((a, b) => getTaskTime(a).localeCompare(getTaskTime(b)));
   return `<div class="month"><button class="btn" type="button" aria-label="Minggu sebelumnya" onclick="pickDay('${shiftDay(calDate, -7)}')">‹</button>
-      <h2>${day.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h2>
+      <h2>${day.toLocaleDateString(window.LOCALE, { month: 'long', year: 'numeric' })}</h2>
       <button class="btn" type="button" aria-label="Minggu berikutnya" onclick="pickDay('${shiftDay(calDate, 7)}')">›</button></div>
     <div class="days">${strip}</div>
     <div class="agenda">${list.map((t) => `<div class="slot"><time>${escapeHtml(getTaskTime(t) || 'Seharian')}</time>${taskRow(t, true)}</div>`).join('') || empty('Belum ada agenda di hari ini.')}</div>

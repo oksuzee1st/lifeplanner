@@ -60,7 +60,7 @@ function exportJSON() {
 async function copyDailySummary() {
   const lines = (list) => list.map((x) => `- ${x}`).join('\n') || '- (tidak ada)';
   const text = [
-    `Ringkasan ${new Date().toLocaleDateString('id-ID', { dateStyle: 'full' })}`,
+    `Ringkasan ${new Date().toLocaleDateString(window.LOCALE, { dateStyle: 'full' })}`,
     '', 'Tugas aktif:',
     lines(state.tasks.filter((t) => !t.done).map((t) => [t.title, getTaskDate(t), getTaskTime(t)].filter(Boolean).join(' '))),
     '', 'Habit selesai hari ini:',

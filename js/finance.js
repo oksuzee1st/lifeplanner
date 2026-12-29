@@ -49,7 +49,7 @@ VIEWS.finance = () => {
   const total = sum(state.finance, 'in') - sum(state.finance, 'out');
   const byCategory = CATEGORIES.map((c) => [c, sum(list.filter((x) => x.category === c), 'out')])
     .filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
-  const month = new Date(`${financeMonth}-01T00:00`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const month = new Date(`${financeMonth}-01T00:00`).toLocaleDateString(window.LOCALE, { month: 'long', year: 'numeric' });
   return `<div class="month"><button class="btn" type="button" aria-label="Bulan sebelumnya" onclick="shiftMonth(-1)">‹</button><h2>${month}</h2>
       <button class="btn" type="button" aria-label="Bulan berikutnya" onclick="shiftMonth(1)">›</button></div>
     <div class="money"><div class="wide"><span>Saldo keseluruhan</span><b>${rupiah(total)}</b></div>
